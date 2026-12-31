@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en" data-palette="#FF5A1F,#FF8C1A,#9A958C">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threat Intelligence Brief</title>
+<meta name="description" content="Daily threat intelligence brief: ranked vulnerabilities with analyst summaries, KQL hunting queries and IOCs.">
+<style>
+  :root{
+    --bg:#0A0A0A;
+    --surface:#141414;
+    --raised:#1C1C1A;
+    --border:#2E2E2B;
+    --border-strong:#403F3A;
+    --ink:#F4F0E6;
+    --ink-dim:#C9C4B8;
+    --muted:#9A958C;
+    --accent:#FF6A1A;
+    --accent-hot:#FF5A1F;
+    --accent-soft:rgba(255,106,26,.12);
+    --accent-line:rgba(255,106,26,.32);
+    --bar:rgba(255,106,26,.5);
+    --radius:4px;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    --maxw:1180px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:var(--sans);font-size:15px;line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 16px}
+
+  /* ---------- masthead ---------- */
+  header.mast{border-bottom:1px solid var(--border);background:linear-gradient(180deg,#121211 0%,var(--bg) 100%)}
+  .mast-in{max-width:var(--maxw);margin:0 auto;padding:28px 16px 24px;
+    display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand-mark{width:30px;height:30px;flex:none}
+  .brand-txt h1{margin:0;font-size:19px;font-weight:650;letter-spacing:-.01em;line-height:1.25}
+  .brand-txt p{margin:2px 0 0;font-size:12.5px;color:var(--muted);letter-spacing:.02em}
+  .stamp{display:flex;flex-wrap:wrap;gap:22px}
+  .stamp div{min-width:0}
+  .stamp dt{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin:0 0 3px}
+  .stamp dd{margin:0;font-family:var(--mono);font-size:13px;color:var(--ink-dim);white-space:nowrap}
+  .stamp dd b{color:var(--accent);font-weight:600}
+
+  /* ---------- priority banner ---------- */
+  .alert{margin:22px 0 0;background:var(--accent-soft);border:1px solid var(--accent-line);
+    border-left:3px solid var(--accent-hot);border-radius:var(--radius);padding:14px 16px;
+    display:flex;gap:12px;align-items:flex-start}
+  .alert svg{flex:none;margin-top:2px}
+  .alert .lbl{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--accent);
+    font-weight:650;margin:0 0 3px}
+  .alert p{margin:0;font-size:14px;color:var(--ink)}
+
+  /* ---------- stat tiles ---------- */
+  .tiles{display:grid;gap:1px;background:var(--border);border:1px solid var(--border);
+    border-radius:var(--radius);margin:22px 0 0;overflow:hidden;
+    grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+  .tile{background:var(--surface);padding:14px 16px 13px}
+  .tile .n{font-family:var(--mono);font-size:26px;font-weight:600;line-height:1.1;letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;display:block}
+  .tile .k{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-top:5px;display:block}
+  .tile.hot .n{color:var(--accent-hot)}
+  .tile.warn .n{color:var(--accent)}
+
+  /* ---------- posture bar ---------- */
+  .posture{margin:22px 0 0;border:1px solid var(--border);border-radius:var(--radius);
+    background:var(--surface);padding:15px 16px 14px}
+  .posture h2{margin:0 0 11px;font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);font-weight:650}
+  .pbar{display:flex;gap:2px;height:12px;border-radius:2px;overflow:hidden;background:var(--bg)}
+  .pseg{min-width:3px}
+  .pseg.s-exploited{background:var(--accent-hot)}
+  .pseg.s-attempts{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,#8f3a0f 3px 6px)}
+  .pseg.s-none{background:var(--muted)}
+  .plegend{display:flex;flex-wrap:wrap;gap:16px;margin-top:11px}
+  .plegend span{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-dim)}
+  .swatch{width:11px;height:11px;border-radius:2px;flex:none}
+  .swatch.s-exploited{background:var(--accent-hot)}
+  .swatch.s-attempts{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,#8f3a0f 3px 6px)}
+  .swatch.s-none{background:var(--muted)}
+  .plegend b{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+
+  /* ---------- controls ---------- */
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:26px 0 0;
+    padding-bottom:18px;border-bottom:1px solid var(--border)}
+  .search{position:relative;flex:1 1 230px;min-width:0}
+  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none}
+  .search input{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--ink);
+    border-radius:var(--radius);padding:9px 11px 9px 34px;font-size:14px;font-family:var(--sans)}
+  .search input::placeholder{color:var(--muted)}
+  .search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--surface);border:1px solid var(--border);color:var(--ink-dim);
+    border-radius:999px;padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:var(--sans);
+    transition:border-color .12s,color .12s,background .12s;white-space:nowrap}
+  .chip:hover{border-color:var(--border-strong);color:var(--ink)}
+  .chip[aria-pressed="true"]{background:var(--accent-hot);border-color:var(--accent-hot);color:#0A0A0A;font-weight:600}
+  .chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .btn{background:transparent;border:1px solid var(--border);color:var(--ink-dim);border-radius:var(--radius);
+    padding:7px 13px;font-size:12.5px;cursor:pointer;font-family:var(--sans);white-space:nowrap}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .count{font-size:12.5px;color:var(--muted);font-family:var(--mono);white-space:nowrap}
+
+  /* ---------- entry cards ---------- */
+  .entries{margin:0;padding:0;list-style:none}
+  .card{border-bottom:1px solid var(--border)}
+  .card.is-open{background:var(--surface)}
+  .chead{display:flex;gap:16px;padding:20px 4px;cursor:pointer;align-items:flex-start;
+    width:100%;background:none;border:0;text-align:left;font-family:inherit;color:inherit}
+  .chead:hover .ctitle{color:var(--accent)}
+  .chead:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .rank{flex:none;width:34px;height:34px;border-radius:var(--radius);display:grid;place-items:center;
+    font-family:var(--mono);font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;
+    background:var(--raised);border:1px solid var(--border);color:var(--muted)}
+  .card[data-status="exploited_in_the_wild"] .rank{background:var(--accent-hot);border-color:var(--accent-hot);color:#0A0A0A}
+  .cbody{flex:1;min-width:0}
+  .ctitle{margin:0;font-size:16.5px;font-weight:600;line-height:1.4;letter-spacing:-.005em;
+    transition:color .12s}
+  .meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;align-items:center}
+  .teaser{margin:10px 0 0;font-size:14px;color:var(--muted);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card.is-open .teaser{display:none}
+  .caret{flex:none;color:var(--muted);transition:transform .15s;margin-top:7px}
+  .card.is-open .caret{transform:rotate(90deg);color:var(--accent)}
+
+  /* pills: status differentiated by WEIGHT + always a text label, never hue alone */
+  .pill{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:650;
+    padding:3px 9px;border-radius:999px;border:1px solid;white-space:nowrap;display:inline-flex;
+    align-items:center;gap:5px;line-height:1.5}
+  .pill.st-exploited{background:var(--accent-hot);border-color:var(--accent-hot);color:#0A0A0A}
+  .pill.st-attempts{background:transparent;border-color:var(--accent);color:var(--accent)}
+  .pill.st-none{background:transparent;border-color:var(--border-strong);color:var(--muted)}
+  .pill.kev{background:transparent;border-color:var(--accent-line);color:var(--accent)}
+  .pill.nopatch{background:var(--accent-hot);border-color:var(--accent-hot);color:#0A0A0A}
+  .pill.partial{background:transparent;border-color:var(--accent);color:var(--accent)}
+  .pill.plain{background:transparent;border-color:var(--border);color:var(--muted);
+    text-transform:none;letter-spacing:0;font-weight:500;
+    white-space:normal;max-width:100%;overflow-wrap:anywhere}
+  .cve{font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);background:var(--raised);
+    border:1px solid var(--border);border-radius:3px;padding:2px 7px;white-space:nowrap}
+  .cve.more{color:var(--muted);background:transparent}
+
+  /* ---------- detail ---------- */
+  .detail{display:none;padding:0 4px 30px 54px}
+  .card.is-open .detail{display:block}
+  .sec{margin-top:26px}
+  .sec:first-child{margin-top:6px}
+  .sec > h3{margin:0 0 12px;font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;
+    color:var(--accent);font-weight:650;display:flex;align-items:center;gap:9px}
+  .sec > h3::after{content:"";flex:1;height:1px;background:var(--border)}
+  .prose{margin:0;font-size:14.5px;color:var(--ink-dim);line-height:1.72;max-width:76ch;
+    white-space:pre-line}
+  .facts{display:flex;flex-wrap:wrap;border:1px solid var(--border);
+    border-radius:var(--radius);overflow:hidden}
+  .facts div{flex:1 1 168px;background:var(--bg);padding:10px 13px;
+    border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+  .card.is-open .facts div{background:var(--raised)}
+  .facts dt{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 3px}
+  .facts dd{margin:0;font-size:13px;font-family:var(--mono);color:var(--ink-dim)}
+  ul.list{margin:0;padding-left:0;list-style:none}
+  ul.list li{position:relative;padding-left:20px;margin-bottom:8px;font-size:14px;color:var(--ink-dim);max-width:78ch}
+  ul.list li::before{content:"";position:absolute;left:4px;top:9px;width:5px;height:5px;
+    background:var(--accent);border-radius:1px}
+  ul.list.num{counter-reset:a}
+  ul.list.num li{counter-increment:a;padding-left:26px}
+  ul.list.num li::before{content:counter(a);background:none;font-family:var(--mono);font-size:11.5px;
+    color:var(--accent);top:0;left:2px;width:auto;height:auto;font-weight:600}
+
+  /* KQL */
+  .kql{border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;background:var(--bg);overflow:hidden}
+  .kql-head{display:flex;gap:12px;align-items:flex-start;padding:11px 13px;
+    border-bottom:1px solid var(--border);background:var(--raised);flex-wrap:wrap}
+  .kql-head .kn{flex:1;min-width:140px}
+  .kql-head h4{margin:0;font-size:13.5px;font-weight:600;color:var(--ink)}
+  .kql-head p{margin:5px 0 0;font-size:12.5px;color:var(--muted);line-height:1.55;max-width:74ch}
+  .plat{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;
+    border:1px solid var(--accent-line);color:var(--accent);border-radius:3px;padding:2px 7px;
+    white-space:nowrap;flex:none}
+  .kql pre{margin:0;padding:14px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;
+    line-height:1.65;color:var(--ink-dim);tab-size:2}
+  .kql pre .k{color:var(--accent)}
+  .kql pre .s{color:#C9C4B8}
+  .kql pre .c{color:#6E6A63;font-style:italic}
+  .copy{flex:none;background:transparent;border:1px solid var(--border);color:var(--muted);
+    border-radius:3px;padding:4px 9px;font-size:11px;cursor:pointer;font-family:var(--sans);white-space:nowrap}
+  .copy:hover{border-color:var(--accent);color:var(--accent)}
+  .copy.ok{border-color:var(--accent-hot);color:var(--accent-hot)}
+
+  /* IOC table */
+  .tbl-wrap{border:1px solid var(--border);border-radius:var(--radius);overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead th{text-align:left;padding:9px 13px;background:var(--raised);color:var(--muted);
+    font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:650;
+    border-bottom:1px solid var(--border);white-space:nowrap}
+  tbody td{padding:10px 13px;border-bottom:1px solid var(--border);vertical-align:top;color:var(--ink-dim)}
+  tbody tr:last-child td{border-bottom:0}
+  td.v{font-family:var(--mono);font-size:12.5px;color:var(--ink);overflow-wrap:anywhere;min-width:120px}
+  td.t{font-family:var(--mono);font-size:11.5px;color:var(--accent);white-space:nowrap}
+  td.ctx{min-width:220px;line-height:1.55}
+  td.src{font-size:12px;color:var(--muted);min-width:130px}
+  .cf{font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:650;padding:2px 7px;
+    border-radius:999px;border:1px solid;white-space:nowrap}
+  .cf.high{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+  .cf.medium{background:transparent;border-color:var(--border-strong);color:var(--ink-dim)}
+  .cf.low{background:transparent;border-color:var(--border);color:var(--muted)}
+  tr.is-note td{background:rgba(255,106,26,.05)}
+  .note-row{font-size:12.5px;color:var(--muted);font-style:italic}
+  .refs{margin:0;padding:0;list-style:none}
+  .refs li{margin-bottom:7px}
+  .refs a{color:var(--accent);text-decoration:none;font-size:13px;font-family:var(--mono);
+    overflow-wrap:anywhere;border-bottom:1px solid transparent}
+  .refs a:hover{border-bottom-color:var(--accent)}
+
+  /* ---------- provenance ---------- */
+  .prov{margin:40px 0 0;border:1px solid var(--border);border-left:3px solid var(--border-strong);
+    border-radius:var(--radius);background:var(--surface)}
+  .prov > summary{cursor:pointer;padding:15px 18px;font-size:13px;font-weight:600;color:var(--ink);
+    list-style:none;display:flex;align-items:center;gap:10px}
+  .prov > summary::-webkit-details-marker{display:none}
+  .prov > summary:hover{color:var(--accent)}
+  .prov > summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .prov[open] > summary{border-bottom:1px solid var(--border)}
+  .prov-body{padding:18px}
+  .prov-body h4{margin:20px 0 9px;font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;
+    color:var(--muted);font-weight:650}
+  .prov-body h4:first-child{margin-top:0}
+  .prov-body dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13.5px}
+  .prov-body dt{font-weight:650;color:var(--accent);font-size:11px;letter-spacing:.06em;
+    text-transform:uppercase;padding-top:3px}
+  .prov-body dd{margin:0;color:var(--ink-dim)}
+
+  footer.foot{margin:44px 0 0;border-top:1px solid var(--border);padding:20px 0 50px;
+    display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center}
+  footer.foot p{margin:0;font-size:12px;color:var(--muted);font-family:var(--mono)}
+  .drop-hint{font-size:12px;color:var(--muted)}
+
+  .empty{padding:60px 4px;text-align:center;color:var(--muted);font-size:14px}
+  body.dragging::after{content:"Drop a TI JSON file to load it";position:fixed;inset:14px;
+    border:2px dashed var(--accent);border-radius:8px;background:rgba(10,10,10,.9);color:var(--accent);
+    display:grid;place-items:center;font-size:17px;font-weight:600;z-index:99;pointer-events:none}
+
+  @media (max-width:720px){
+    .brand{align-items:flex-start}
+    .detail{padding-left:4px}
+    .stamp{gap:16px}
+    .mast-in{padding-top:22px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  /* ---------- report archive timeline ---------- */
+  .timeline{margin:22px 0 0;border:1px solid var(--border);border-radius:var(--radius);
+    background:var(--surface);padding:15px 16px 16px}
+  .tl-head{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;
+    justify-content:space-between;margin-bottom:14px}
+  .tl-head h2{margin:0;font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;
+    color:var(--muted);font-weight:650}
+  .tl-meta{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .tl-meta b{color:var(--ink);font-weight:600}
+  .tl-latest{font-size:12px;color:var(--accent);text-decoration:none;font-weight:600;
+    border:1px solid var(--accent-line);border-radius:999px;padding:3px 11px;white-space:nowrap}
+  .tl-latest:hover{background:var(--accent-soft)}
+  .tl-chart{position:relative}
+  .tl-bars{display:flex;align-items:flex-end;gap:3px;height:62px;overflow-x:auto;
+    overflow-y:hidden;padding-bottom:1px}
+  .tl-bar{flex:1 1 0;min-width:5px;height:100%;background:none;border:0;
+    padding:0;cursor:pointer;display:flex;align-items:flex-end}
+  .tl-bar:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .tl-fill{width:100%;min-height:3px;border-radius:3px 3px 0 0;background:var(--bar);
+    transition:background .12s}
+  .tl-bar:hover .tl-fill,.tl-bar:focus-visible .tl-fill{background:var(--accent)}
+  .tl-bar.is-current .tl-fill{background:var(--accent-hot)}
+  .tl-axis{display:flex;justify-content:space-between;gap:12px;margin-top:8px;
+    font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .tl-tip{position:absolute;top:calc(100% + 8px);z-index:5;pointer-events:none;
+    background:var(--raised);border:1px solid var(--border-strong);border-radius:var(--radius);
+    padding:9px 11px;min-width:190px;max-width:330px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+  .tl-tip[hidden]{display:none}
+  .tl-tip .t-d{font-family:var(--mono);font-size:12px;color:var(--accent);margin:0 0 5px}
+  .tl-tip .t-h{margin:0 0 7px;font-size:12.5px;color:var(--ink);line-height:1.45}
+  .tl-tip .t-c{margin:0;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+  .tl-list{list-style:none;margin:17px 0 0;padding:0;border-top:1px solid var(--border)}
+  .tl-list li{margin:0}
+  .tl-row{display:flex;gap:14px;align-items:baseline;padding:9px 4px;
+    border-bottom:1px solid var(--border);text-decoration:none;color:inherit}
+  .tl-row:hover{background:var(--raised)}
+  .tl-row:hover .tl-h{color:var(--accent)}
+  .tl-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .tl-d{flex:none;width:86px;font-family:var(--mono);font-size:12.5px;color:var(--accent)}
+  .tl-h{flex:1;min-width:0;font-size:13.5px;color:var(--ink-dim);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .tl-c{flex:none;font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    font-variant-numeric:tabular-nums}
+  .tl-now{flex:none;font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:650;
+    border:1px solid var(--accent-line);color:var(--accent);border-radius:999px;padding:1px 7px}
+  .tl-more{margin-top:13px}
+  @media (max-width:720px){
+    .tl-c{display:none}
+    .tl-d{width:72px}
+    /* Keep the caption - it is what names the series - but give it its own
+       line instead of letting it wrap between the two date labels. */
+    .tl-axis{flex-wrap:wrap}
+    .tl-axis span:nth-child(2){order:3;flex:1 0 100%;text-align:center;margin-top:4px}
+  }
+
+  /* ---------- print ---------- */
+  @media print{
+    :root{--bg:#fff;--surface:#fff;--raised:#f4f2ee;--border:#d5d2cb;--border-strong:#b5b1a8;
+          --ink:#111;--ink-dim:#2a2a28;--muted:#5d5a54;--accent:#B83F00;--accent-hot:#B83F00;
+          --accent-soft:#faeee6;--accent-line:#e0b79e}
+    body{font-size:10.5pt}
+    .controls,.caret,.copy,footer.foot,.drop-hint{display:none!important}
+    .detail{display:block!important;padding-left:0;page-break-inside:avoid}
+    .teaser{display:none!important}
+    .card{page-break-inside:avoid;border-bottom:1px solid var(--border)}
+    .chead{cursor:default;padding:14px 0}
+    .card[data-status="exploited_in_the_wild"] .rank{background:#B83F00;color:#fff}
+    .pill.st-exploited,.pill.nopatch{background:#B83F00;color:#fff}
+    .kql pre{white-space:pre-wrap;word-break:break-word}
+    .tl-row[hidden]{display:flex!important}
+    .tl-more,.tl-tip{display:none!important}
+    .tl-bars{overflow:visible}
+    .timeline{page-break-inside:avoid}
+    .prov{border-left-width:2px}
+    .prov-body{display:block!important}
+    a[href]::after{content:" (" attr(href) ")";font-size:8pt;color:#5d5a54}
+    .refs a::after{content:none}
+  }
+</style>
+</head>
+<body>
+<header class="mast">
+  <div class="mast-in">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 2 4 7v9.5C4 23.2 9.1 28.8 16 30c6.9-1.2 12-6.8 12-13.5V7L16 2Z"
+              stroke="#FF6A1A" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M16 11v6" stroke="#FF6A1A" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="16" cy="21.5" r="1.5" fill="#FF6A1A"/>
+      </svg>
+      <div class="brand-txt">
+        <h1 id="feed-name">Threat Intelligence Brief</h1>
+        <p id="feed-sub">—</p>
+      </div>
+    </div>
+    <dl class="stamp" id="stamp"></dl>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="alert-slot"></div>
+  <section class="tiles" id="tiles" aria-label="Report statistics"></section>
+  <section class="posture" id="posture" aria-label="Exploitation posture"></section>
+  <section class="timeline" id="timeline" aria-label="Report archive timeline" hidden></section>
+
+  <div class="controls">
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.5" stroke="#9A958C" stroke-width="1.6"/>
+        <path d="m10.5 10.5 3 3" stroke="#9A958C" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <input type="search" id="q" placeholder="Search titles, CVEs, summaries, IOCs…" aria-label="Search entries">
+    </div>
+    <div class="chips" id="status-chips" role="group" aria-label="Filter by exploitation status"></div>
+    <div class="chips" role="group" aria-label="Additional filters">
+      <button class="chip" id="f-kev" aria-pressed="false">KEV only</button>
+      <button class="chip" id="f-nopatch" aria-pressed="false">No / partial patch</button>
+    </div>
+    <button class="btn" id="toggle-all">Expand all</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <ul class="entries" id="entries"></ul>
+  <div class="empty" id="empty" hidden>No entries match the current filters.</div>
+
+  <details class="prov" id="prov">
+    <summary>
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.4" stroke="#FF6A1A" stroke-width="1.5"/>
+        <path d="M8 7.2v4" stroke="#FF6A1A" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="8" cy="4.9" r=".95" fill="#FF6A1A"/>
+      </svg>
+      Provenance, collection limitations &amp; confidence legend — read before operational use
+    </summary>
+    <div class="prov-body" id="prov-body"></div>
+  </details>
+
+  <footer class="foot">
+    <p id="foot-meta">—</p>
+    <span class="drop-hint">Drag &amp; drop another TI JSON file onto this page to view it</span>
+  </footer>
+</main>
+
+<script id="ti-data" type="application/json">{"schema_version":"1.0.0","feed_id":"uk-ti-daily-top10","feed_name":"UK Threat Intelligence Daily Top 10","report":{"check_performed_at":"2026-12-31T10:33:00Z","check_performed_at_local":"2026-12-31","timezone":"UTC","coverage_window":{"start":"2026-12-30T10:30:00Z","end":"2026-12-31T10:30:00Z","duration_hours":24.0,"note":"UK-focused run covering the 24 hours to 10:30 UTC on Thursday 31 December 2026.\n\nTHE SHORT VERSION\n\nTwo things changed materially overnight. Camden Council put a number on its breach for the first time: more than 150 residents had bank account details exposed, and the incident is now dated to 23 December. And CISA added eight actively exploited flaws to KEV on 30 December, four of them in PaperCut - which means yesterday's report was wrong to downgrade PaperCut, and that is corrected at rank 2.\n\nUK GOVERNMENT\n\nCamden is the story. The council withdrew its no-financial-data assurance on 27 December, which this feed covered on 28 December. What is new is the scale: on 29 December it confirmed it is contacting 150-plus people whose bank details were exposed through a small number of its online forms, and the incident is now dated to 23 December. Names, emails and phone numbers may also have gone. The NCSC is supporting. Cause, total affected and ICO status are all still unpublished, and the council admits it cannot contact some affected residents at all.\n\nNothing new from central government in this window. The standing picture at rank 9: NHS England's 22 December letter told trusts to fix their cyber arrangements within a week, over Christmas, and to treat cyber security with the same board scrutiny as patient care. DWP has restored most services after the 26 November attack but has still never confirmed credential rotation - day 35. HMRC's 8.5 million-record 2023 breach drew an ICO reprimand and no individual notification.\n\nUK CORPORATE\n\nTwo significant disclosures. RS Group, the London-listed industrial distributor, told the market on 30 December that a cyber incident across EMEA and Asia Pacific will cost up to GBP 100 million in revenue, with shares down 6.6 to 8 per cent; it says the incident is contained but has not said whether data was taken. Vodafone's breach of fewer than 25,000 customers - bank account numbers with sort codes alongside contact and device-purchase records - saw no new disclosure in this window but is carried forward at rank 4 for the live fraud exposure. Leak-site activity against UK law firms is unchanged.\n\nEXPLOITED SOFTWARE\n\nThe 30 December KEV batch: four PaperCut NG/MF flaws, three Trellix HX Console flaws and one VMware vCenter flaw. PaperCut matters most in the UK - it is the print layer in councils, universities and trusts, and the vendor says to take exposed servers off the internet even when patched. Trellix HX matters because the compromised asset is the EDR console itself. SonicWall SMA 1000 CVE-2026-152654 falls due today. The 29 December batch, including the Nu.Validator flaw behind the W3C breach, falls due tomorrow. HaloPSA remains the largest indirect exposure through UK managed service providers: hosted instances were patched on 28 December, self-hosted ones are still the customer's problem, and patching does not revoke credentials an attacker already took.\n\nPROVENANCE AND LIMITS\n\nWeb search worked; direct page fetching did not. cisa.gov, thehackernews.com and fitzrovianews.com all failed DNS resolution under this session's network policy, so no primary advisory or primary news article could be read. Everything here is summarisation of search results and secondary reporting. Those domains need allowing in the session's network settings for primary-source verification. Where sources conflict - the fourth PaperCut CVE, Trellix patch availability, vCenter 9.0.x builds, the HaloPSA CVE number - the conflict is stated rather than resolved.\n\nALSO TRACKED, NOT IN THE TOP TEN: Exchange OWA CVE-2026-145693 with no permanent patch for 2016 or 2019; East Midlands Ambulance Service data breach assessment with a criminal investigation open; UKAEA's December incident; Eurostar's 17 December booking-data exposure; Hargreaves Lansdown's 9 December client breach; the NHS Dumfries and Galloway GBP 102,900 ICO fine of 16 December; Somerset Council's blocked 4 December attack; the National Cyber Action Plan and the public sector ransom payment ban; FSB Centre 16 sanctions of 14 December; and the Cyber Security and Resilience Bill awaiting Royal Assent."},"entry_count":10,"generated_by":"Automated UK TI daily run (scheduled task 'Updating TI News')","next_check_due":"2027-01-01T10:30:00Z"},"collection_metadata":{"collection_method":"Open-source search-result summarisation. Web search was available this run; direct page fetching was not. cisa.gov, thehackernews.com and fitzrovianews.com failed DNS resolution under the session network policy, so no primary vendor, government or news source could be read directly. Every item is secondary reporting and must be verified before operational or regulatory use.","limitations":["No primary sources were readable in this run. cisa.gov, thehackernews.com and fitzrovianews.com failed DNS resolution under the session network policy; those domains need allowing in the session's network settings for primary-source verification.","The CISA KEV additions of 30 December are read through secondary reporting. CISA's alert names eight CVEs; three PaperCut identifiers are consistently reported (CVE-2026-94182, CVE-2026-160616, CVE-2026-160619) but the fourth is not reliably named in any source available this run.","KEV remediation dates of 2 January and 13 January come from a single aggregator and are not split reliably by CVE across sources. Confirm against the catalogue before entering them in a compliance record.","Camden Council statements are read entirely through secondary local reporting. Dates conflict: 23 December as the incident date, 25 December as the first statement, 27 December as the reversal of the no-financial-data assurance, 29 December as the 150-plus quantification. The figure is the council's own, reported secondhand.","A supplier link between the Camden incident and Granicus was raised by one outlet which simultaneously stated it had no evidence for it. Treated as unsubstantiated speculation.","Trellix HX Console patch availability is directly contradicted between sources: one cites a hotfix for 10.0.5 under support article 000015975, another says no fixed version is published.","VMware vCenter 9.0.x fixed builds conflict (9.0.2.0400 versus 'affected, see advisory'), and one source states 8.0 U3m does not remediate CVE-2026-149566.","HaloPSA Halo2Shell: the identifier CVE-2026-160777 is reported by a minority of sources and contradicted by others stating no CVE was assigned. Treated as unverified, so cve_ids is left empty for that entry. Exploitation status is also contested between Halo, Huntress and at least one tracker.","SonicWall fixed build conflicts between sources (12.4.3-04052 versus 12.4.3-03670); the latter appears to be a vulnerable build.","RS Group has not disclosed whether data was exfiltrated, the attack vector or the actor. Share-price and analyst-forecast figures differ between outlets.","Vodafone has not published a definitive list of affected data categories; reporting differs on what the notification emails contain.","MikoPBX CVE-2026-160790 and the mailcow SOGo flaw were each reported by a single aggregated source and were not independently corroborated.","Systancia CyberElements KEV status is unresolved across sources and CVSS is reported as both 9.3 and 10.","The HSJ report of NHS England's 22 December letter is paywalled; its content is read through excerpts and secondary coverage.","Leak-site listings are claims by criminal groups, not confirmed breaches. Coverage of 2027 Dataleaks extends only to around 22 December, so the absence of new UK listings on 30 December is unconfirmed rather than established. Wasp has a documented record of fabricated victim claims.","KQL queries are untested and written against generic table schemas. Validate and tune field names against your own workspace before deploying as analytics rules."],"confidence_legend":{"high":"Multiple independent sources agree, or the affected organisation or vendor has made a public statement.","medium":"Reported by limited or secondary sources, or key details remain unconfirmed.","low":"Single-source, claim-only, or materially contradicted by other reporting."},"exploitation_status_values":["exploited_in_the_wild","exploitation_attempts_reported_unconfirmed","public_poc_available","no_known_exploitation"],"kql_platform_values":["sentinel","defender_xdr"],"ioc_types_present":["behaviour","filename","malware","note","port","ttp","uri_path"]},"vulnerabilities":[{"rank":1,"id":"TI-2026-12-31-001","title":"Camden Council quantifies the breach for the first time: 150+ residents' bank account details exposed, incident dated 23 December, NCSC supporting","cve_ids":[],"vendor":"London Borough of Camden","affected_products":["Camden online accounts / council web forms"],"category":"incident","cvss_v3":null,"severity":"high","exploitation_status":"exploitation_attempts_reported_unconfirmed","kev_listed":false,"kev_due_date":null,"patch_available":"no","first_reported":"2026-12-25","last_updated":"2026-12-30","confidence":"high","summary":"The UK public sector story of the window, and what moved is the number. Camden had already withdrawn its Christmas Day assurance on 27 December, which this feed reported on 28 December. What is new is quantification: the council said on 29 December that it is contacting more than 150 people whose bank account details were exposed, and reporting on 30 and 31 December also dated the incident itself to 23 December. Until now there was no record count and no incident date at all.\n\nThe data came out of a small number of the council's online forms. Alongside the bank details, names, email addresses and telephone numbers may also have been accessed. Camden's advice is that residents should assume they are unaffected unless they receive a direct email or phone call, which puts the burden of identification on the council - and it has admitted that for a small group it holds no contact details at all and is still working out how to reach them.\n\nThe National Cyber Security Centre is supporting the response. Cause and entry route remain unpublished, as does the total number of residents affected across all data types and the ICO notification status. One outlet raised the citizen-engagement supplier Granicus as a possible thread but said plainly that it had seen nothing linking the incident to that company; treat that as speculation.\n\nFor other councils the lesson is narrow and practical. The exposure was in web forms, not a core line-of-business system, and the first-day assurance that no financial data was involved survived two days before being withdrawn and six before being quantified. If you run resident-facing forms that accept bank details, confirm now where those submissions are stored, who can read them, and whether your own early-statement wording would survive the same sequence.","recommended_actions":["Inventory every resident- or customer-facing web form that accepts bank account, sort code or payment data, and confirm where submissions are stored, for how long, and which accounts can read them.","Avoid stating 'no financial data was accessed' in early incident communications unless the data flows have actually been traced. Camden withdrew exactly that statement within four days.","Review access logging on form submission stores. Without it you cannot distinguish 'exposed' from 'accessed', which is the gap Camden is now publicly carrying.","Councils and public bodies: check the ICO 72-hour notification clock against your own detection date, not your public statement date.","Brief fraud and contact-centre teams. Camden residents are being told to expect follow-on phishing, and the council's own 'we will contact you directly' model is itself an attractive pretext for fraudsters.","Camden business and supplier account holders remain unaddressed in all public statements. If you transact with the council, raise it directly rather than waiting."],"kql":[{"platform":"sentinel","table":"W3CIISLog","name":"Bulk access to form submission endpoints","description":"Flags a single client pulling an unusual volume of form or submission URLs. Tune the path filter to your own CMS.","query":"W3CIISLog\n| where TimeGenerated > ago(30d)\n| where csUriStem has_any (\"/form\",\"/submit\",\"/application\",\"/payment\",\"/account\")\n| summarize Requests = count(), Paths = dcount(csUriStem), Codes = make_set(scStatus, 10) by cIP, bin(TimeGenerated, 1h)\n| where Requests > 200 or Paths > 50\n| order by Requests desc"},{"platform":"defender_xdr","table":"CloudAppEvents","name":"Mass download or export from form and case management stores","description":"Detects bulk export of submission data from SaaS stores, the most likely route to a 150-record financial extract.","query":"CloudAppEvents\n| where Timestamp > ago(30d)\n| where ActionType has_any (\"Download\",\"Export\",\"FileSyncDownloadedFull\",\"FileDownloaded\")\n| summarize Items = count(), Apps = make_set(Application, 5) by AccountDisplayName, bin(Timestamp, 1h)\n| where Items > 100\n| order by Items desc"},{"platform":"sentinel","table":"SigninLogs","name":"Sign-ins to council web estate from new countries around 23 December","description":"Camden places the incident on 23 December. Looks for first-seen geographies on administrative accounts across the window.","query":"SigninLogs\n| where TimeGenerated > ago(45d)\n| summarize FirstSeen = min(TimeGenerated), Signins = count() by UserPrincipalName, Country = tostring(LocationDetails.countryOrRegion)\n| where FirstSeen between (datetime(2026-12-18) .. datetime(2026-12-31))\n| order by FirstSeen asc"}],"iocs":[{"type":"ttp","value":"Exposure of financial data submitted through public-sector web forms","context":"Camden attributes the loss to a small number of its online forms rather than a core system.","confidence":"high"},{"type":"behaviour","value":"Bulk retrieval or export of web form submission records","context":"Consistent with a 150+ record financial extract.","confidence":"medium"},{"type":"ttp","value":"Follow-on phishing and vishing impersonating council contact about the breach","context":"Camden's own notification model is 'we will contact you directly', which fraudsters can mimic.","confidence":"medium"},{"type":"note","value":"No attacker infrastructure, hashes or IP addresses have been published. Detection must be behavioural.","context":"Provenance statement, not an indicator.","confidence":"high"},{"type":"note","value":"New in this window is the 150-plus figure and the 23 December incident date. The reversal of the no-financial-data assurance occurred on 27 December and was reported in the 28 December edition of this feed; it is not a new development.","context":"Provenance statement, not an indicator.","confidence":"high"},{"type":"note","value":"Dates conflict across sources: 23 December as the incident date, 25 December as the first public statement, 27 December as the reversal, 29 December as the 150-plus quantification. The figure is the council's own, reported secondhand.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"A supplier link to Granicus was raised by one outlet which simultaneously stated it had no evidence connecting the incident to that company. Unsubstantiated.","context":"Provenance statement, not an indicator.","confidence":"low"}],"references":["https://fitzrovianews.com/2026/12/30/camden-council-reveals-more-details-of-cyber-attack-on-residents-online-accounts/","https://hotminute.co.uk/2026/12/31/camden-residents-banking-details-exposed-in-data-breach/","https://northlondonnews.co.uk/local/camden/camden-council/camden-council-confirms-150-residents-bank-details-exposed-london-2026/","https://londoncrimenews.co.uk/fraud-cybercrime/camden-council-data-breach-residents-warned-of-potential-access"]},{"rank":2,"id":"TI-2026-12-31-002","title":"CORRECTION REVERSED: four PaperCut NG/MF flaws added to CISA KEV on 30 December - exploitation now confirmed, remediation due 2 and 13 January","cve_ids":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"],"vendor":"PaperCut","affected_products":["PaperCut NG before 25.0.14 and 26.0.0 to 26.0.6 (CVE-2026-94182)","PaperCut MF before 25.0.15 and 26.x before 26.0.8 (CVE-2026-160616)","PaperCut NG/MF 24 and earlier (no fix)"],"category":"vulnerability_bundle","cvss_v3":9.3,"severity":"critical","exploitation_status":"exploited_in_the_wild","kev_listed":true,"kev_due_date":"2027-01-02","patch_available":"partial","first_reported":"2026-12-24","last_updated":"2026-12-30","confidence":"high","summary":"Yesterday's report downgraded the PaperCut bundle to unconfirmed exploitation. That downgrade is now wrong and is reversed here. CISA added four PaperCut NG/MF flaws to the KEV catalogue on 30 December on evidence of active exploitation, including CVE-2026-160619, the specific identifier the 30 December report said was not confirmed exploited.\n\nThe headline flaw is CVE-2026-94182, weak authentication in the XML-RPC endpoint, reported at CVSS 9.3 (one source says 9.8). CVE-2026-160616 is lower impact - an authenticated low-privilege user changing restricted settings, around CVSS 7.1 - but it is exactly the kind of flaw that gets chained behind the first. Federal remediation is 2 January for most of the batch and 13 January for the remainder.\n\nThe vendor's own 24 December advisory is more alarming than the CVE list. PaperCut said it had been briefed confidentially, including by Anthropic's security research lab, that AI-generated multi-step attacks were being run against internet-facing NG/MF servers, and it told customers to take exposed servers off the internet even if patched, acknowledging the holiday disruption that would cause. This is the second AI-assisted campaign against PaperCut this year; the August run against CVE-2026-81578 and CVE-2026-82078 reportedly compromised 440 instances across 48 countries.\n\nWhy this matters in the UK: PaperCut is the default print-management layer in councils, universities, schools and NHS trusts, it is frequently internet-facing for roaming print release, and it holds directory credentials. Patch to 26.0.8 or 25.0.15, but take the vendor at its word and remove internet exposure regardless of version. NG/MF 24 and earlier have no fix at all.","recommended_actions":["Remove internet exposure from PaperCut NG/MF application and print-release servers now, patched or not. This is the vendor's own instruction, not an abundance of caution.","Upgrade to 26.0.8 or 25.0.15. NG/MF 24 and earlier receive no fix and must be isolated or replaced.","Treat any internet-facing instance that was unpatched before 28 December as potentially compromised and run a compromise assessment rather than only patching.","Review PaperCut server logs for unexpected XML-RPC requests and for configuration changes made by low-privilege accounts.","Rotate the service account PaperCut uses against Active Directory, plus any stored printer, LDAP or database credentials.","Record the 2 January and 13 January KEV dates in your own compliance tracking; verify which CVE carries which date against the catalogue when cisa.gov is reachable."],"kql":[{"platform":"defender_xdr","table":"DeviceProcessEvents","name":"Process execution spawned by the PaperCut service","description":"Primary post-exploitation signal: command execution as a child of pc-app, pc-server or the bundled Java runtime.","query":"DeviceProcessEvents\n| where Timestamp > ago(30d)\n| where InitiatingProcessFileName has_any (\"pc-app.exe\",\"pc-server.exe\",\"pc-web-print.exe\",\"java.exe\",\"javaw.exe\")\n   or InitiatingProcessFolderPath has \"PaperCut\"\n| where FileName in~ (\"cmd.exe\",\"powershell.exe\",\"pwsh.exe\",\"wscript.exe\",\"cscript.exe\",\"rundll32.exe\",\"certutil.exe\",\"curl.exe\",\"bitsadmin.exe\",\"bash\",\"sh\")\n| project Timestamp, DeviceName, FileName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessFolderPath, AccountName\n| order by Timestamp desc"},{"platform":"sentinel","table":"W3CIISLog","name":"XML-RPC endpoint access on PaperCut servers","description":"CVE-2026-94182 is reached through the XML-RPC endpoint. Flags external callers and request volume.","query":"W3CIISLog\n| where TimeGenerated > ago(30d)\n| where csUriStem has_any (\"/rpc/api/xmlrpc\",\"xmlrpc\",\"/rpc/\")\n| extend External = iff(ipv4_is_private(cIP), \"internal\", \"EXTERNAL\")\n| summarize Requests = count(), Statuses = make_set(scStatus, 10), Agents = make_set(csUserAgent, 5) by cIP, External, csUriStem, bin(TimeGenerated, 1h)\n| order by Requests desc"},{"platform":"defender_xdr","table":"DeviceNetworkEvents","name":"Internet-facing PaperCut listeners and outbound callbacks","description":"Confirms whether PaperCut ports are reachable externally and whether the host is beaconing out.","query":"DeviceNetworkEvents\n| where Timestamp > ago(30d)\n| where InitiatingProcessFolderPath has \"PaperCut\" or InitiatingProcessFileName has_any (\"pc-app.exe\",\"pc-server.exe\")\n| where ActionType in (\"ConnectionSuccess\",\"InboundConnectionAccepted\")\n| where not(ipv4_is_private(RemoteIP))\n| summarize Events = count(), Ports = make_set(RemotePort, 20), FirstSeen = min(Timestamp) by DeviceName, RemoteIP, ActionType\n| order by Events desc"},{"platform":"sentinel","table":"Syslog","name":"PaperCut configuration changes by non-administrative accounts","description":"Models CVE-2026-160616: restricted settings altered by a low-privilege user. Point this at your PaperCut audit log source.","query":"Syslog\n| where TimeGenerated > ago(30d)\n| where ProcessName has \"papercut\" or SyslogMessage has \"PaperCut\"\n| where SyslogMessage has_any (\"config\",\"setting\",\"admin\",\"permission\",\"enabled\")\n| project TimeGenerated, Computer, ProcessName, SyslogMessage\n| order by TimeGenerated desc"}],"iocs":[{"type":"uri_path","value":"/rpc/api/xmlrpc","context":"XML-RPC endpoint reached in CVE-2026-94182 exploitation.","confidence":"high"},{"type":"behaviour","value":"Child process of pc-app.exe, pc-server.exe or the PaperCut-bundled Java runtime executing a shell or interpreter","context":"Core post-exploitation outcome on a PaperCut application server.","confidence":"high"},{"type":"ttp","value":"AI-generated multi-step attack chains against internet-facing PaperCut NG/MF servers","context":"PaperCut's 24 December advisory, based on confidential briefings including from Anthropic's security research lab.","confidence":"medium"},{"type":"behaviour","value":"Restricted PaperCut configuration settings changed by a low-privilege authenticated account","context":"CVE-2026-160616 exploitation outcome.","confidence":"high"},{"type":"behaviour","value":"PaperCut application server reachable from the internet on its web or print-release ports","context":"Exposure condition the vendor instructs customers to remove irrespective of patch level.","confidence":"high"},{"type":"note","value":"This entry reverses the 30 December report, which downgraded the PaperCut bundle to unconfirmed exploitation. CISA's 30 December KEV addition supersedes that assessment, CVE-2026-160619 included.","context":"Correction notice, not an indicator.","confidence":"high"},{"type":"note","value":"CISA's alert names four PaperCut CVEs. Three are consistently identified across sources (CVE-2026-94182, CVE-2026-160616, CVE-2026-160619); the fourth is not reliably named in secondary reporting and cisa.gov was unreachable in this run.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"CVSS figures conflict: CVE-2026-94182 is given as 9.3 and 9.8, CVE-2026-160616 as 7.1 and 6.5. Remediation dates of 2 and 13 January come from secondary reporting.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"PaperCut has published no flaw-level technical detail, no indicators and no evidence substantiating the AI attribution beyond its own assessment.","context":"Provenance statement, not an indicator.","confidence":"medium"}],"references":["https://www.cisa.gov/news-events/alerts/2026/12/30/cisa-adds-eight-known-exploited-vulnerabilities-catalog","https://thehackernews.com/2026/12/cisa-flags-8-actively-exploited-flaws.html","https://securityaffairs.com/206388/security/papercut-warns-of-exploit-chains-targeting-internet-exposed-servers.html","https://www.bleepingcomputer.com/news/security/papercut-ng-mf-servers-targeted-in-ai-assisted-zero-day-attacks/","https://www.esentire.com/security-advisories/papercut-ng-mf-zero-day-vulnerabilities-exploited-in-ai-assisted-attacks","https://patchbriefing.com/critical/actively-exploited-flaw-in-papercut-ngmf-what-we-know-so-far"]},{"rank":3,"id":"TI-2026-12-31-003","title":"RS Group warns of up to GBP 100m revenue hit from cyber incident across EMEA and Asia Pacific","cve_ids":[],"vendor":"RS Group plc","affected_products":["RS Group e-commerce and digital services (EMEA, Asia Pacific)"],"category":"incident","cvss_v3":null,"severity":"high","exploitation_status":"exploitation_attempts_reported_unconfirmed","kev_listed":false,"kev_due_date":null,"patch_available":"no","first_reported":"2026-12-30","last_updated":"2026-12-30","confidence":"high","summary":"The largest new UK corporate disclosure in this window. RS Group, the London-listed industrial and electronics distributor, told the market on 30 December that a cyber security incident in its EMEA and Asia Pacific operations is unlikely to cost more than GBP 100 million in revenue - roughly 3.5 per cent of its GBP 2.881 billion FY2026 turnover. Adjusted pre-tax profit is now expected towards the lower end of analyst forecasts before any insurance recovery. Shares fell between 6.6 and 8 per cent on the day.\n\nThe company says the incident is contained and its websites are restored, with other digital services returning gradually over the coming weeks and continuing disruption for some customers through the final quarter. It holds cyber insurance including business interruption cover. The Americas are not named in the statement.\n\nThe notable gap is data. RS Group has not said whether information was taken, and no group has claimed the attack. A GBP 100 million revenue estimate with no stated data position usually means the forensic work is incomplete, so expect this to develop.\n\nThe supply-chain angle is the part worth acting on. RS Group is a component and maintenance supplier to UK manufacturers, utilities, defence contractors and public-sector estates. If it is in your supply chain, the immediate exposures are procurement continuity and - because distributor portals hold purchase orders, delivery addresses and account contacts - a credible pretext for invoice fraud and supplier impersonation against your finance team.","recommended_actions":["If RS Group is a supplier, confirm whether your account data sits in the affected EMEA or APAC estate and ask directly whether data was exfiltrated. The public statement does not address it.","Brief accounts payable to expect supplier-impersonation and invoice-redirection attempts referencing RS Group orders, and to verify any change of bank details out of band.","Review procurement continuity for components sourced through RS, given digital services are returning only gradually over the coming weeks.","Rotate any API keys or integration credentials used for RS Group punchout or e-procurement connections.","Listed UK organisations: note the disclosure model here - contained incident, quantified revenue impact, no data position. That is increasingly the market expectation and is worth rehearsing.","Watch for leak-site listings naming RS Group; none has appeared and no group has claimed the attack."],"kql":[{"platform":"sentinel","table":"EmailEvents","name":"Supplier-impersonation mail referencing RS Group or RS Components","description":"Flags external mail invoking the supplier brand from lookalike or newly seen domains, the likely invoice-fraud pretext.","query":"EmailEvents\n| where Timestamp > ago(30d)\n| where EmailDirection == \"Inbound\"\n| where Subject has_any (\"RS Group\",\"RS Components\",\"RS PRO\",\"rs-online\")\n   or SenderFromDomain has_any (\"rs-online\",\"rsgroup\",\"rscomponents\")\n| summarize Messages = count(), Recipients = dcount(RecipientEmailAddress), FirstSeen = min(Timestamp) by SenderFromDomain, SenderFromAddress\n| where FirstSeen > datetime(2026-12-20)\n| order by Messages desc"},{"platform":"sentinel","table":"EmailEvents","name":"Bank detail change requests to finance recipients","description":"Generic but high-value during a supplier incident: payment-change language reaching accounts payable.","query":"EmailEvents\n| where Timestamp > ago(30d)\n| where EmailDirection == \"Inbound\"\n| where Subject has_any (\"bank details\",\"remittance\",\"payment details\",\"account change\",\"new account\",\"updated invoice\")\n| join kind=inner (IdentityInfo | where Department has_any (\"Finance\",\"Accounts\",\"Procurement\") | project RecipientEmailAddress = AccountUpn) on RecipientEmailAddress\n| project Timestamp, SenderFromAddress, SenderFromDomain, RecipientEmailAddress, Subject, DeliveryAction\n| order by Timestamp desc"},{"platform":"sentinel","table":"AuditLogs","name":"Changes to supplier integration credentials and service principals","description":"Surfaces rotation activity and unexpected credential additions on e-procurement integrations.","query":"AuditLogs\n| where TimeGenerated > ago(30d)\n| where OperationName has_any (\"Add service principal credentials\",\"Update application\",\"Consent to application\")\n| extend App = tostring(TargetResources[0].displayName)\n| where App has_any (\"procure\",\"punchout\",\"supplier\",\"rs\",\"erp\")\n| project TimeGenerated, OperationName, App, InitiatedBy\n| order by TimeGenerated desc"}],"iocs":[{"type":"ttp","value":"Supplier impersonation and invoice redirection leveraging a publicly disclosed distributor incident","context":"Standard follow-on against customers of a breached supplier; no confirmed activity yet.","confidence":"medium"},{"type":"behaviour","value":"Inbound mail from newly registered domains resembling rs-online or rsgroup addressed to accounts payable","context":"Lookalike-domain pretext.","confidence":"medium"},{"type":"note","value":"RS Group has not said whether data was exfiltrated, has not disclosed the attack vector, and no threat group has claimed the incident. There are no technical indicators.","context":"Provenance statement, not an indicator.","confidence":"high"},{"type":"note","value":"Figures conflict between outlets: share fall reported as approximately 6.6 per cent and approximately 8 per cent; analyst profit consensus as GBP 273 million and as a GBP 242-286 million range.","context":"Provenance statement, not an indicator.","confidence":"medium"}],"references":["https://bmmagazine.co.uk/news/rs-group-cyber-incident-100m-revenue/","https://uk.finance.yahoo.com/news/rs-group-warns-100-million-073600157.html","https://uk.finance.yahoo.com/news/rs-group-warns-sales-hit-111954592.html","https://www.globalbankingandfinance.com/uk-industrial-supplier-rs-group-expects-profit-sales-hit/"]},{"rank":4,"id":"TI-2026-12-31-004","title":"CARRIED FORWARD: Vodafone UK breach - fewer than 25,000 customers, bank account numbers and sort codes, no new disclosure in this window","cve_ids":[],"vendor":"Vodafone UK","affected_products":["Vodafone UK customer account systems"],"category":"incident","cvss_v3":null,"severity":"high","exploitation_status":"exploitation_attempts_reported_unconfirmed","kev_listed":false,"kev_due_date":null,"patch_available":"no","first_reported":"2026-12-27","last_updated":"2026-12-30","confidence":"high","summary":"No change in this window. Carried forward because the fraud exposure is live and the data categories are the most abusable of any UK incident currently open.\n\nVodafone UK detected unauthorised access on 22 December, took the affected systems offline, and emailed affected customers on 27 December - all reported in the 28 December edition of this feed. It puts the population at fewer than 25,000 and describes the loss as limited information about some customers. The ICO has been notified.\n\nThe data categories remain the problem. Notification emails reportedly list email addresses, personal contact details, partial payment card data, bank account numbers with sort codes, and account records covering recent device purchases. Vodafone has not itself published a full category list. Calls, texts and mobile service were unaffected.\n\nAccount number plus sort code plus a recent device purchase is a near-complete script for a convincing bank or telco impersonation call. That combination, not the headline count, is what to brief staff on - particularly where Vodafone is the corporate mobile provider and an employee taking a 'Vodafone security' call may not distinguish personal from work accounts. Cause and attribution are both still unpublished and no group has claimed it.","recommended_actions":["Brief staff that a Vodafone-themed call or email quoting their bank sort code and a recent handset purchase is a plausible fraud script, and that Vodafone will not ask for banking logins or one-time codes.","Where Vodafone is the corporate mobile provider, confirm with your account team whether business accounts fall inside the affected population; public statements address consumers only.","Harden SIM swap and port-out controls on business accounts, and require out-of-band verification for any number transfer.","Add Vodafone-branded lookalike domains to mail filtering watchlists and monitor for newly registered variants.","Advise affected individuals to monitor accounts for direct debit changes rather than only card fraud; sort code and account number support unauthorised mandates."],"kql":[{"platform":"sentinel","table":"EmailEvents","name":"Vodafone-themed phishing from lookalike domains","description":"Detects brand-themed inbound mail from domains other than the legitimate Vodafone estate.","query":"EmailEvents\n| where Timestamp > ago(30d)\n| where EmailDirection == \"Inbound\"\n| where Subject has \"Vodafone\" or SenderFromDomain has \"vodafone\"\n| where SenderFromDomain !endswith \"vodafone.co.uk\" and SenderFromDomain !endswith \"vodafone.com\"\n| summarize Messages = count(), Recipients = dcount(RecipientEmailAddress), FirstSeen = min(Timestamp) by SenderFromDomain\n| order by Messages desc"},{"platform":"sentinel","table":"SigninLogs","name":"MFA fatigue and SMS-code sign-in anomalies on mobile-linked accounts","description":"A SIM-swap or port-out follow-on shows as repeated SMS-based authentication attempts. Relevant where SMS MFA is still in use.","query":"SigninLogs\n| where TimeGenerated > ago(30d)\n| where AuthenticationRequirement == \"multiFactorAuthentication\"\n| mv-expand AuthDetail = parse_json(AuthenticationDetails)\n| where tostring(AuthDetail.authenticationMethod) has_any (\"SMS\",\"Text message\",\"Phone\")\n| summarize Attempts = count(), Failures = countif(ResultType != 0) by UserPrincipalName, bin(TimeGenerated, 1h)\n| where Attempts > 5 and Failures > 3\n| order by Attempts desc"},{"platform":"defender_xdr","table":"UrlClickEvents","name":"Clicks on Vodafone-themed URLs","description":"Identifies users who engaged with brand-themed links, for targeted follow-up.","query":"UrlClickEvents\n| where Timestamp > ago(30d)\n| where Url has_any (\"vodafone\",\"vdfn\",\"vodaf0ne\",\"vodafone-uk\")\n| where Url !has \"vodafone.co.uk\" and Url !has \"vodafone.com\"\n| project Timestamp, AccountUpn, Url, ActionType, IsClickedThrough\n| order by Timestamp desc"}],"iocs":[{"type":"ttp","value":"Fraud calls and phishing quoting bank sort code, account number and a recent device purchase to establish legitimacy","context":"Directly enabled by the disclosed data categories.","confidence":"high"},{"type":"ttp","value":"SIM swap and port-out attempts against affected mobile accounts","context":"Standard follow-on where telco account records are exposed.","confidence":"medium"},{"type":"behaviour","value":"Unauthorised direct debit mandates set up using exposed sort code and account number","context":"Bank account number plus sort code supports mandate fraud, not only card fraud.","confidence":"medium"},{"type":"note","value":"No attacker infrastructure, malware or hashes have been published. Vodafone has not disclosed the access route and no group has claimed the incident.","context":"Provenance statement, not an indicator.","confidence":"high"},{"type":"note","value":"Data categories differ between outlets. Vodafone has not published a definitive list, so the full scope is unconfirmed; the fewer-than-25,000 figure is the company's own.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"No new Vodafone disclosure occurred in this 24-hour window. The detection date of 22 December and the customer notification of 27 December were reported in the 28 December edition of this feed. Retained for the active fraud exposure, not because anything changed.","context":"Provenance statement, not an indicator.","confidence":"high"}],"references":["https://www.bleepingcomputer.com/news/security/vodafone-data-breach-exposes-banking-details-of-some-uk-customers/","https://techcrunch.com/2026/12/27/vodafone-says-cyberattack-affected-limited-information-about-some-customers/","https://www.techtimes.co.uk/vodafone-uk-data-breach-customer-bank-details-1811534","https://www.techdigest.tv/2026/12/everything-you-need-to-know-about-the-vodafone-cyber-attack.html"]},{"rank":5,"id":"TI-2026-12-31-005","title":"NEW KEV: three Trellix HX Console flaws exploited - unauthenticated auth bypass chained to code execution on the EDR console itself","cve_ids":["CVE-2026-107101","CVE-2026-13403","CVE-2026-107105"],"vendor":"Trellix","affected_products":["Trellix HX Console 10.0.5 and earlier"],"category":"vulnerability_bundle","cvss_v3":9.2,"severity":"critical","exploitation_status":"exploited_in_the_wild","kev_listed":true,"kev_due_date":"2027-01-02","patch_available":"partial","first_reported":"2026-12-16","last_updated":"2026-12-30","confidence":"high","summary":"CISA added three Trellix HX Console flaws to KEV on 30 December. CVE-2026-107101 is an authentication bypass by spoofing (CWE-290) achieved through Host header injection, CVSS 4.0 9.2, affecting HX Console 10.0.5 and earlier. An unauthenticated attacker with only network access to the console gets past login and reaches protected data. Reporting describes the three flaws being chained for authentication bypass and arbitrary code execution.\n\nThe reason this ranks above a higher-scoring flaw elsewhere is what the asset is. HX is the endpoint detection and response console - the thing that holds your agent inventory, your detection policy and, in many deployments, the ability to push actions to every managed endpoint. An attacker who bypasses login on the EDR console can read what you detect and blind what you do not. That is a security-tooling compromise, not a peripheral one.\n\nPatch status is genuinely unclear. One source cites a hotfix for 10.0.5 under Trellix support article 000015975; another says no fixed version has been published. Check the Trellix advisory directly. Regardless of the answer, the HX Console should not be reachable from the internet, and a Host header injection bug is a strong argument for putting it behind an allowlisted administrative network today.\n\nENISA's EU vulnerability database reportedly listed CVE-2026-107101 as known-exploited on 16 December, two weeks before CISA. If you track only KEV, you had two weeks less warning.","recommended_actions":["Inventory every Trellix HX Console instance, including any in lab, DR or acquired estates, and establish which are reachable from outside your administrative network.","Restrict HX Console access to an allowlisted management network immediately. Host header injection is trivially reachable wherever the console is exposed.","Confirm patch availability directly with Trellix (support article 000015975 is cited for a 10.0.5 hotfix but is not corroborated) and apply it. Federal remediation is 2 January 2027.","Review console authentication logs for successful sessions with anomalous or spoofed Host headers, and for sessions without a preceding credential event.","Audit HX Console administrator accounts, API tokens and any recently created users or policy exclusions. An attacker on the EDR console will disable detection before doing anything else.","Consider adding ENISA's EU vulnerability database to your exploitation-intelligence sources; it reportedly flagged this flaw two weeks before CISA KEV."],"kql":[{"platform":"sentinel","table":"W3CIISLog","name":"Anomalous Host headers against the HX Console","description":"CVE-2026-107101 is reached by injecting a Host header. Requires Host header capture in your log source. Scope sSitename or destination to the console.","query":"W3CIISLog\n| where TimeGenerated > ago(30d)\n| where csHost !in~ (\"REPLACE-WITH-CONSOLE-FQDN\")\n| summarize Requests = count(), Paths = make_set(csUriStem, 10), Statuses = make_set(scStatus, 10) by cIP, csHost, bin(TimeGenerated, 1h)\n| order by Requests desc"},{"platform":"sentinel","table":"CommonSecurityLog","name":"External reachability of management console ports","description":"Establishes whether the HX Console is exposed beyond the administrative network.","query":"let ConsoleIPs = dynamic([\"REPLACE-WITH-CONSOLE-IP\"]);\nCommonSecurityLog\n| where TimeGenerated > ago(30d)\n| where DestinationIP in (ConsoleIPs)\n| where ipv4_is_private(SourceIP) == false\n| summarize Connections = count(), Ports = make_set(DestinationPort, 20), FirstSeen = min(TimeGenerated) by SourceIP\n| order by Connections desc"},{"platform":"defender_xdr","table":"DeviceProcessEvents","name":"Command execution on security management hosts","description":"Detects the chained outcome: arbitrary code execution on the console host. Scope DeviceName to your console servers.","query":"let ConsoleHosts = dynamic([\"REPLACE-WITH-HOSTNAME\"]);\nDeviceProcessEvents\n| where Timestamp > ago(30d)\n| where DeviceName has_any (ConsoleHosts)\n| where FileName in~ (\"cmd.exe\",\"powershell.exe\",\"pwsh.exe\",\"bash\",\"sh\",\"curl\",\"wget\",\"python3\",\"nc\")\n| project Timestamp, DeviceName, FileName, ProcessCommandLine, InitiatingProcessFileName, AccountName\n| order by Timestamp desc"}],"iocs":[{"type":"ttp","value":"Authentication bypass via Host header injection against Trellix HX Console","context":"CVE-2026-107101, CWE-290 authentication bypass by spoofing.","confidence":"high"},{"type":"ttp","value":"Chaining of CVE-2026-107101, CVE-2026-13403 and CVE-2026-107105 for authentication bypass and arbitrary code execution","context":"Reported chain across the three KEV-listed HX Console flaws.","confidence":"medium"},{"type":"behaviour","value":"HTTP requests to the HX Console carrying a Host header that does not match the console FQDN","context":"Primary detection opportunity; requires Host header logging.","confidence":"high"},{"type":"behaviour","value":"Authenticated HX Console session with no preceding credential validation event","context":"Signature of a successful bypass rather than a credential compromise.","confidence":"medium"},{"type":"behaviour","value":"New HX Console administrator accounts, API tokens or detection policy exclusions","context":"Expected first action by an attacker on an EDR console.","confidence":"medium"},{"type":"note","value":"Patch status is contradicted between sources: one cites a hotfix for 10.0.5 under Trellix support article 000015975, another states no fixed version is published. Verify with Trellix.","context":"Provenance statement, not an indicator.","confidence":"low"},{"type":"note","value":"NCSC-NL's exploitation statement (advisory NCSC-2026-0568) covers all three CVEs collectively and gives no per-CVE timeline. One source reports ENISA listed CVE-2026-107101 as exploited on 16 December while asserting it is not in CISA KEV; the latter is now superseded.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"No attacker IP addresses, hashes or victim details have been published for this chain.","context":"Provenance statement, not an indicator.","confidence":"high"}],"references":["https://www.cisa.gov/news-events/alerts/2026/12/30/cisa-adds-eight-known-exploited-vulnerabilities-catalog","https://patchbriefing.com/critical/actively-exploited-flaw-in-trellix-hx-console-what-we-know-so-far-2","https://cipherssecurity.com/trellix-hx-console-cve-2026-13403/","https://cyberstrikenews.com/trellix-hx-console-flaws-exploited-cve-2026-13403","https://cve.cat/CVE-2026-107101/"]},{"rank":6,"id":"TI-2026-12-31-006","title":"HaloPSA 'Halo2Shell': public unauthenticated exploit, hosted platform was taken offline globally, self-hosted UK MSP servers still the exposure","cve_ids":[],"vendor":"Halo Service Solutions","affected_products":["HaloPSA self-hosted before 2.250.115 (stable)","HaloPSA self-hosted before 2.264.9 (beta)"],"category":"vulnerability","cvss_v3":9.8,"severity":"critical","exploitation_status":"exploited_in_the_wild","kev_listed":false,"kev_due_date":null,"patch_available":"yes","first_reported":"2026-12-27","last_updated":"2026-12-30","confidence":"medium","summary":"Still the single largest indirect UK exposure in this report, and the timeline is now clearer than it was. A working unauthenticated exploit chain called Halo2Shell, giving SYSTEM-level code execution on HaloPSA servers, was published on 27 December. Halo took every hosted HaloPSA instance offline at 22:37 UTC the same day across six regions including the UK, and confirmed at 06:25 UTC on 28 December that all hosted instances were patched. Features usable without a login stayed disabled during testing. Hosted customers are therefore largely out of it.\n\nSelf-hosted customers are not. Those servers were never covered by the shutdown and must be patched to 2.250.115 (stable) or 2.264.9 (beta) by their own administrators. Halo confirmed active exploitation of unpatched self-hosted installations on 28 December, and Huntress observed exploitation attempts against at least one organisation with no post-exploitation activity found after containment.\n\nThe point that keeps being missed: patching does not clean up. An upgrade closes the entry point but does not revoke a rogue API credential, reverse an unauthorised password change, or remove a Windows account created before the patch went on. A PSA holds the credentials its MSP uses against every client it supports - and in the UK that reaches councils, schools and small public bodies through their managed providers. One compromised instance is a one-to-many event.\n\nExploitation status and CVE identifier both remain contested. Some sources report no CVE assigned and no KEV listing; others, including reporting dated 30 December, use CVE-2026-160777. Treat the identifier as unverified and the flaw as real.","recommended_actions":["Patch self-hosted HaloPSA to 2.250.115 (stable) or 2.264.9 (beta) now. Hosted instances were patched by Halo on 28 December.","Do not stop at patching. Run a compromise assessment on any self-hosted instance that was exposed between 27 and 28 December.","Rotate every credential the PSA holds: client API keys, integration tokens, RMM and remote-access credentials, and service accounts.","Audit HaloPSA for API credentials, agent registrations and local Windows accounts created or modified from 27 December onward; these survive the upgrade.","Review recent password changes and privilege grants inside the PSA for unauthorised modification.","If you are a customer of an MSP rather than the MSP: ask whether their PSA was self-hosted, whether it was patched, and whether your credentials have been rotated. Ask in writing.","Restrict HaloPSA to a VPN or IP allowlist rather than leaving the web interface internet-facing."],"kql":[{"platform":"defender_xdr","table":"DeviceProcessEvents","name":"SYSTEM-level execution spawned by HaloPSA web processes","description":"Core Halo2Shell outcome: command execution under the HaloPSA application pool or service identity.","query":"DeviceProcessEvents\n| where Timestamp > ago(30d)\n| where InitiatingProcessFileName in~ (\"w3wp.exe\",\"HaloPSA.exe\",\"dotnet.exe\")\n| where InitiatingProcessCommandLine has_any (\"Halo\",\"HaloPSA\",\"halo\")\n| where FileName in~ (\"cmd.exe\",\"powershell.exe\",\"pwsh.exe\",\"net.exe\",\"net1.exe\",\"whoami.exe\",\"certutil.exe\",\"curl.exe\",\"bitsadmin.exe\")\n| project Timestamp, DeviceName, FileName, ProcessCommandLine, InitiatingProcessCommandLine, AccountName\n| order by Timestamp desc"},{"platform":"defender_xdr","table":"DeviceEvents","name":"Local account creation and privilege change on PSA hosts","description":"Persistence that survives the patch. Scope DeviceName to your HaloPSA servers.","query":"let PSAHosts = dynamic([\"REPLACE-WITH-HOSTNAME\"]);\nDeviceEvents\n| where Timestamp > ago(30d)\n| where DeviceName has_any (PSAHosts)\n| where ActionType in (\"UserAccountCreated\",\"UserAccountAddedToLocalGroup\",\"UserAccountModified\")\n| project Timestamp, DeviceName, ActionType, AccountName, InitiatingProcessFileName, InitiatingProcessCommandLine, AdditionalFields\n| order by Timestamp desc"},{"platform":"sentinel","table":"W3CIISLog","name":"Unauthenticated requests to HaloPSA endpoints during the exposure window","description":"Focuses on 27-28 December, when the public exploit was live and hosted instances were offline.","query":"W3CIISLog\n| where TimeGenerated between (datetime(2026-12-26) .. datetime(2026-12-31))\n| where csUriStem has_any (\"/api/\",\"/auth/\",\"/token\",\"/Account\",\"/upload\")\n| extend External = iff(ipv4_is_private(cIP), \"internal\", \"EXTERNAL\")\n| summarize Requests = count(), Paths = dcount(csUriStem), Statuses = make_set(scStatus, 10) by cIP, External, bin(TimeGenerated, 1h)\n| where External == \"EXTERNAL\"\n| order by Requests desc"}],"iocs":[{"type":"ttp","value":"Unauthenticated exploit chain achieving SYSTEM-level code execution on HaloPSA ('Halo2Shell')","context":"Public working exploit released 27 December 2026 against HaloPSA 2.250.112.","confidence":"high"},{"type":"behaviour","value":"Shell, net.exe or download utility spawned by the HaloPSA application pool or service","context":"Post-exploitation execution on the PSA host.","confidence":"high"},{"type":"behaviour","value":"API credential created or modified inside HaloPSA from 27 December 2026 onward","context":"Persistence that an upgrade does not revoke.","confidence":"high"},{"type":"behaviour","value":"Local Windows account created on a PSA host, or unauthorised in-product password change","context":"Explicitly called out as surviving the patch.","confidence":"high"},{"type":"ttp","value":"Pivot from a compromised PSA into downstream client estates using stored MSP credentials","context":"One-to-many risk model for managed service providers.","confidence":"medium"},{"type":"note","value":"Hosted HaloPSA was taken offline at 22:37 UTC on 27 December across UK, EU, Canada, US, Asia-Pacific and South Africa, and reported fully patched by 06:25 UTC on 28 December. The shutdown did not cover self-hosted installations.","context":"Provenance statement, not an indicator.","confidence":"high"},{"type":"note","value":"CVE identifier contested. Some sources report no CVE assigned and no KEV listing; reporting dated 30 December uses CVE-2026-160777 at CVSS v4 9.3. Treated as unverified, so the cve_ids field is left empty.","context":"Provenance statement, not an indicator.","confidence":"low"},{"type":"note","value":"Exploitation status is contested. Halo confirmed exploitation of unpatched self-hosted servers on 28 December and Huntress observed attempts against one organisation, while at least one tracker still described exploitation as unconfirmed on 29 December.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"Fixed-version numbers 2.250.115 and 2.264.9 are consistent across sources. No attacker IP addresses or hashes have been published.","context":"Provenance statement, not an indicator.","confidence":"high"}],"references":["https://www.huntress.com/blog/halo2shell-halopsa","https://breachnews.com/cyber-attacks/halopsa-hosted-platform-offline-halo2shell-public-exploit/","https://labs.cloudsecurityalliance.org/research/csa-research-note-halopsa-halo2shell-rce-20261229-csa-styled/","https://www.msspalert.com/brief/halopsa-and-mspbots-security-incidents-expose-managed-service-providers","https://securityonline.info/halopsa-remote-code-execution-halo2shell/"]},{"rank":7,"id":"TI-2026-12-31-007","title":"SonicWall SMA 1000 CVE-2026-152654: unauthenticated management API bypass confirmed exploited, KEV remediation due TODAY","cve_ids":["CVE-2026-152654"],"vendor":"SonicWall","affected_products":["SonicWall SMA 1000 series 6210, 7210, 8200v on 12.4.x firmware"],"category":"vulnerability","cvss_v3":9.8,"severity":"critical","exploitation_status":"exploited_in_the_wild","kev_listed":true,"kev_due_date":"2026-12-31","patch_available":"yes","first_reported":"2026-12-17","last_updated":"2026-12-30","confidence":"high","summary":"Included because the deadline is today. CISA added CVE-2026-152654 to KEV on 28 December with a remediation date of 31 December 2026, and confirmed active exploitation - an escalation from SonicWall's own 17 December position, which acknowledged suspected attempts but no confirmed customer compromise.\n\nThe flaw is an authentication bypass (CWE-288) in the SMA 1000 management console REST API, CVSS 9.8, affecting models 6210, 7210 and 8200v on 12.4.x firmware. An unauthenticated attacker with network access to the management API can read device configuration, change security settings and potentially take over the underlying operating system.\n\nSMA 1000 is a remote-access appliance, so a configuration read is a map of who connects and how, and a settings change is a route into the network behind it. SonicWall appliances have a long track record of being the initial access vector for UK ransomware intrusions, which is the reason to treat today's date as real rather than federal.\n\nPatch to 12.4.3-04052 or later. One source gives 12.4.3-03670 as the target, but that figure appears to be the vulnerable build rather than the fix; confirm against SonicWall advisory SNWLID-2026-0024. No indicators of compromise have been published in either the KEV entry or the NVD record, so detection has to come from your own appliance logs.","recommended_actions":["Patch SMA 1000 appliances to 12.4.3-04052 or later today. The KEV remediation date is 31 December 2026.","Verify the target build against SonicWall advisory SNWLID-2026-0024; secondary sources disagree and 12.4.3-03670 appears to be a vulnerable build.","Remove the management console REST API from internet exposure and restrict it to an administrative network. The bypass needs only network access.","Export and review the appliance configuration for unauthorised changes: new administrators, altered authentication policy, modified tunnel or portal settings, disabled logging.","Rotate appliance administrator credentials and any shared secrets, and review VPN user accounts for additions.","Treat an unpatched internet-facing appliance as a suspected initial-access point and review downstream authentication logs for the same period, not just the appliance."],"kql":[{"platform":"sentinel","table":"CommonSecurityLog","name":"External access to SMA 1000 management interfaces","description":"Establishes whether the management API is reachable from the internet, the precondition for exploitation.","query":"let ApplianceIPs = dynamic([\"REPLACE-WITH-APPLIANCE-IP\"]);\nCommonSecurityLog\n| where TimeGenerated > ago(30d)\n| where DestinationIP in (ApplianceIPs)\n| where DestinationPort in (443, 8443, 10443)\n| where ipv4_is_private(SourceIP) == false\n| summarize Connections = count(), FirstSeen = min(TimeGenerated), Actions = make_set(DeviceAction, 5) by SourceIP, DestinationPort\n| order by Connections desc"},{"platform":"sentinel","table":"Syslog","name":"SMA 1000 administrative and configuration events","description":"Surfaces admin creation, policy change and logging changes on the appliance itself.","query":"Syslog\n| where TimeGenerated > ago(45d)\n| where Computer has_any (\"sma\",\"sonicwall\")\n| where SyslogMessage has_any (\"admin\",\"configuration\",\"policy\",\"user added\",\"login\",\"REST\",\"api\")\n| project TimeGenerated, Computer, Facility, SeverityLevel, SyslogMessage\n| order by TimeGenerated desc"},{"platform":"sentinel","table":"SigninLogs","name":"VPN-sourced sign-ins from appliance egress after 17 December","description":"Looks for downstream authentication originating behind a potentially compromised remote-access appliance.","query":"let ApplianceEgress = dynamic([\"REPLACE-WITH-EGRESS-IP\"]);\nSigninLogs\n| where TimeGenerated > datetime(2026-12-17)\n| where IPAddress in (ApplianceEgress)\n| summarize Signins = count(), Apps = make_set(AppDisplayName, 10), Results = make_set(ResultType, 5) by UserPrincipalName\n| order by Signins desc"}],"iocs":[{"type":"ttp","value":"Authentication bypass against the SMA 1000 management console REST API","context":"CVE-2026-152654, CWE-288, CVSS 9.8, unauthenticated.","confidence":"high"},{"type":"behaviour","value":"Unauthenticated requests to the appliance management REST API from external addresses","context":"Exploitation precondition and primary detection opportunity.","confidence":"high"},{"type":"behaviour","value":"Appliance configuration read or export with no corresponding administrator authentication event","context":"Signature of bypass rather than credential compromise.","confidence":"medium"},{"type":"behaviour","value":"New appliance administrator accounts, altered authentication policy or disabled logging on SMA 1000","context":"Expected attacker actions following a successful bypass.","confidence":"medium"},{"type":"port","value":"443, 8443, 10443","context":"Typical SMA 1000 management and portal ports to check for external reachability.","confidence":"medium"},{"type":"note","value":"Neither the KEV entry nor the NVD record publishes indicators of compromise. CISA has not disclosed victims or attackers.","context":"Provenance statement, not an indicator.","confidence":"high"},{"type":"note","value":"Fixed build conflicts between sources: 12.4.3-04052 versus 12.4.3-03670. The latter appears to be a vulnerable build. Confirm against SNWLID-2026-0024.","context":"Provenance statement, not an indicator.","confidence":"medium"}],"references":["https://www.bleepingcomputer.com/news/security/cisa-confirms-sonicwall-auth-bypass-now-exploited-in-attacks/","https://socradar.io/blog/sonicwall-sma-1000-cve-2026-152654-exploited/","https://cybersecuritynews.com/sonicwall-authentication-bypass-flaw/","https://tech-insider.org/sonicwall-sma1000-cve-2026-152654-cisa-kev-3-days-due-dec-31/"]},{"rank":8,"id":"TI-2026-12-31-008","title":"NEW KEV: VMware vCenter CVE-2026-149566 sendmail command injection exploited - second vCenter flaw now overdue or near-due on KEV","cve_ids":["CVE-2026-149566"],"vendor":"Broadcom / VMware","affected_products":["VMware vCenter Server 8.0 before U3n","VMware vCenter Server 9.x before 9.1.2.0100","VMware vCenter Server 9.0.x (fixed build disputed)"],"category":"vulnerability","cvss_v3":7.2,"severity":"high","exploitation_status":"exploited_in_the_wild","kev_listed":true,"kev_due_date":"2027-01-02","patch_available":"yes","first_reported":"2026-12-17","last_updated":"2026-12-30","confidence":"high","summary":"CISA added CVE-2026-149566 to KEV on 30 December with a remediation date of 2 January 2027. It is an OS command injection flaw (CWE-78) in vCenter's sendmail workflow, CVSS 7.2, published 17 December under VMSA-2026-0012.\n\nExploitation requires an authenticated attacker with administrative privileges, which is what keeps the score at 7.2 and why this sits at rank eight rather than higher. It is not an entry point. It is what turns a stolen vCenter administrator credential into command execution on the appliance itself, and from there into the hypervisor layer - the standard precursor to mass VM encryption in a ransomware intrusion.\n\nFixed builds are 8.0 U3n and 9.1.2.0100. Sources disagree on 9.0.x: one gives 9.0.2.0400 as fixed, others list 9.0.x as affected and defer to the advisory. One source also warns that last month's 8.0 U3m does not address it, which matters because many estates patched U3m in December and will assume they are covered. Check VMSA-2026-0012 for 9.0.x, VCF and Telco products directly.\n\nWorth noting alongside this: CVE-2026-123903 in vCenter remains overdue on KEV from earlier in December. Two exploited vCenter flaws in one month is a pattern, and a good reason to audit who actually holds vCenter administrator rights.","recommended_actions":["Patch vCenter to 8.0 U3n or 9.1.2.0100. If you applied 8.0 U3m in December, you are reportedly still exposed - verify.","Confirm the 9.0.x fixed build against VMSA-2026-0012 directly; secondary sources contradict each other (9.0.2.0400 versus 'affected').","Audit vCenter administrator accounts and remove standing privilege. Exploitation requires admin rights, so least privilege is the actual control here.","Review vCenter mail and alarm configuration for unexpected changes to sendmail or SMTP settings, the injection point.","Hunt for shell commands spawned by vCenter appliance services and for new local accounts on the appliance.","Enforce MFA on vCenter administrative access and ensure vCenter management is not reachable from general user networks.","Check CVE-2026-123903, still overdue on KEV, in the same patching cycle."],"kql":[{"platform":"sentinel","table":"Syslog","name":"Shell execution and mail configuration changes on vCenter appliances","description":"The injection lands in the sendmail workflow. Requires vCenter appliance syslog forwarding.","query":"Syslog\n| where TimeGenerated > ago(45d)\n| where Computer has_any (\"vcenter\",\"vcsa\")\n| where SyslogMessage has_any (\"sendmail\",\"smtp\",\"mail.sender\",\"/bin/sh\",\"/bin/bash\",\"curl\",\"wget\",\"useradd\",\"chmod +x\")\n| project TimeGenerated, Computer, ProcessName, SyslogMessage\n| order by TimeGenerated desc"},{"platform":"sentinel","table":"SigninLogs","name":"vCenter administrative authentication from unexpected sources","description":"Exploitation needs admin credentials, so the precursor is an admin logon from somewhere new.","query":"SigninLogs\n| where TimeGenerated > ago(45d)\n| where AppDisplayName has_any (\"vCenter\",\"vSphere\",\"VMware\")\n| summarize Signins = count(), FirstSeen = min(TimeGenerated) by UserPrincipalName, IPAddress, Country = tostring(LocationDetails.countryOrRegion)\n| where FirstSeen > datetime(2026-12-10)\n| order by FirstSeen asc"},{"platform":"defender_xdr","table":"DeviceNetworkEvents","name":"Outbound connections from the virtualisation management segment","description":"vCenter appliances should have a narrow egress profile; new external destinations are a strong signal.","query":"let VCenterHosts = dynamic([\"REPLACE-WITH-HOSTNAME\"]);\nDeviceNetworkEvents\n| where Timestamp > ago(45d)\n| where DeviceName has_any (VCenterHosts)\n| where not(ipv4_is_private(RemoteIP))\n| summarize Connections = count(), Ports = make_set(RemotePort, 20), FirstSeen = min(Timestamp) by RemoteIP\n| where FirstSeen > datetime(2026-12-10)\n| order by Connections desc"}],"iocs":[{"type":"ttp","value":"OS command injection via the vCenter sendmail workflow by an authenticated administrator","context":"CVE-2026-149566, CWE-78.","confidence":"high"},{"type":"behaviour","value":"Shell or interpreter execution originating from vCenter appliance services","context":"Direct exploitation outcome on the appliance.","confidence":"high"},{"type":"behaviour","value":"Unexpected modification of vCenter mail, SMTP or alarm-action configuration","context":"The injection point; changes here precede or accompany exploitation.","confidence":"medium"},{"type":"behaviour","value":"New vCenter administrator accounts or privilege grants","context":"Exploitation prerequisite is administrative access, so account additions are the upstream signal.","confidence":"medium"},{"type":"note","value":"No public source describes the attack chain, the campaign or the actors behind exploitation. No indicators have been published.","context":"Provenance statement, not an indicator.","confidence":"high"},{"type":"note","value":"Fixed builds for 9.0.x conflict: 9.0.2.0400 in one source, 'affected, see advisory' in others. One source states 8.0 U3m does not remediate this flaw. Verify against VMSA-2026-0012.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"At least one tracker still shows this CVE as not KEV-listed; that page reflects a 21 December catalogue snapshot predating the 30 December addition.","context":"Provenance statement, not an indicator.","confidence":"high"}],"references":["https://www.cisa.gov/news-events/alerts/2026/12/30/cisa-adds-eight-known-exploited-vulnerabilities-catalog","https://patchbriefing.com/critical/actively-exploited-flaw-in-broadcom-vmware-vcenter-what-we-know-so-far","https://www.secure.com/news/vcenter-sendmail-vulnerability","https://brandefense.io/knowledge-hub/vulnerabilities/cve-2026-149566/"]},{"rank":9,"id":"TI-2026-12-31-009","title":"UK government and public sector status: NHS England's Christmas cyber directive, DWP recovery, HMRC fallout, EMAS criminal investigation","cve_ids":[],"vendor":"UK public sector","affected_products":["NHS England trusts","Department for Work and Pensions","HM Revenue and Customs","East Midlands Ambulance Service"],"category":"incident","cvss_v3":null,"severity":"high","exploitation_status":"exploitation_attempts_reported_unconfirmed","kev_listed":false,"kev_due_date":null,"patch_available":"no","first_reported":"2026-11-26","last_updated":"2026-12-30","confidence":"high","summary":"No central UK government body published anything new in this window. What follows is the standing picture, which is the context Camden sits inside.\n\nNHS England issued the most consequential public-sector instruction of the month on 22 December. Its chief executive and national digital officer wrote to trust chief executives and chairs telling them to give cyber security the same priority and scrutiny as patient care and financial stewardship, and to act within a week - over Christmas. The specific asks were concrete: patch internet-connected systems, install Microsoft Defender, permit a national team to disable suspicious devices, and confirm who can approve urgent changes over the holiday, how downtime will be managed and which key suppliers are available. Some national cyber alerts now require action within 24 hours. The letter cited increased risk and potential for significant service disruption.\n\nDWP has restored the vast majority of public-facing services following the 26 November attack, with Tell Us Once back online; benefit and pension payments continued throughout. The government says the attack was deliberate and AI-enabled, announced to Parliament on 30 November, but has disclosed neither the tools, the entry route nor the attackers, and an IT review has been ordered. Public confirmation that back-end credentials were rotated has still never been given - day 35.\n\nHMRC remains the largest UK government data story: around 8.5 million names and addresses from a 2023 breach, disclosed 18 December, an ICO reprimand rather than a fine, and a decision not to notify individuals. The ICO had flagged the underlying flaw in March 2023. Separately, East Midlands Ambulance Service is assessing a data breach from its December incident with a criminal investigation open at the East Midlands Special Operations Unit, and the Cyber Security and Resilience Bill had passed both Houses by mid-December without Royal Assent confirmed. The ICO says 2026 is set to be a record year for cyber attacks involving personal data.","recommended_actions":["NHS trusts: if the 22 December letter's one-week actions are not complete, they are now overdue. Evidence the four operational confirmations - urgent change approvers, downtime management, supplier availability, Defender coverage.","Public bodies generally: adopt the NHS England framing in board reporting. Cyber security given the same scrutiny as financial stewardship is now the stated regulatory expectation, not an aspiration.","Check your own capability to action a national cyber alert within 24 hours over a holiday period, including out-of-hours patching authority.","Departments and arm's-length bodies: review your breach notification decision framework against the HMRC precedent. The regulator did not require individual notification but warned it leaves victims unable to connect later fraud to its cause.","Where an incident touched back-end or service credentials, state publicly that rotation is complete. DWP's silence on this at day 35 is itself a reputational exposure.","Track the Cyber Security and Resilience Bill's Royal Assent; it tightens reporting, raises penalties and extends scope to more suppliers."],"kql":[{"platform":"defender_xdr","table":"DeviceTvmSoftwareVulnerabilities","name":"Internet-facing assets missing updates","description":"Directly supports the NHS England instruction to ensure internet-connected systems carry the latest updates.","query":"DeviceTvmSoftwareVulnerabilities\n| where VulnerabilitySeverityLevel in (\"Critical\",\"High\")\n| join kind=inner (DeviceInfo | where IsInternetFacing == true | distinct DeviceId, DeviceName) on DeviceId\n| summarize Vulns = dcount(CveId), Software = make_set(SoftwareName, 10) by DeviceName\n| order by Vulns desc"},{"platform":"defender_xdr","table":"DeviceInfo","name":"Endpoints without active Defender onboarding","description":"Supports the Defender deployment requirement; surfaces gaps in sensor coverage.","query":"DeviceInfo\n| where Timestamp > ago(7d)\n| summarize arg_max(Timestamp, *) by DeviceId\n| where OnboardingStatus != \"Onboarded\" or SensorHealthState != \"Active\"\n| project DeviceName, OSPlatform, OnboardingStatus, SensorHealthState, LastSeen = Timestamp\n| order by LastSeen desc"},{"platform":"sentinel","table":"SigninLogs","name":"Privileged activity during holiday low-staffing periods","description":"The NHS England letter asks who can approve urgent changes over Christmas. This shows who actually did.","query":"SigninLogs\n| where TimeGenerated between (datetime(2026-12-23) .. datetime(2027-01-02))\n| where ResultType == 0\n| join kind=inner (IdentityInfo | where isnotempty(AssignedRoles) | project UserPrincipalName = AccountUpn, AssignedRoles) on UserPrincipalName\n| summarize Signins = count(), IPs = make_set(IPAddress, 10) by UserPrincipalName, tostring(AssignedRoles)\n| order by Signins desc"}],"iocs":[{"type":"ttp","value":"Targeting of UK public sector bodies during holiday low-staffing periods","context":"Explicit rationale in NHS England's 22 December letter: increased risk and potential for significant disruption.","confidence":"high"},{"type":"behaviour","value":"Privileged administrative activity during holiday periods outside documented change approval","context":"Detection aligned to the letter's requirement to name urgent-change approvers.","confidence":"medium"},{"type":"ttp","value":"Phishing and fraud leveraging HMRC taxpayer data from the 2023 breach","context":"Approximately 8.5 million names and addresses, with no individual notification; victims cannot attribute later fraud.","confidence":"medium"},{"type":"note","value":"No central UK government body published a new statement in this 24-hour window. All items are carried forward.","context":"Provenance statement, not an indicator.","confidence":"high"},{"type":"note","value":"DWP: the AI-enabled attribution rests on the Prime Minister's 30 November statement to Parliament with no supporting evidence published; tools, entry route and actors are all undisclosed. Credential rotation has never been publicly confirmed.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"DWP recovery dates conflict: the GOV.UK notice's latest listed change is 8 December, while one outlet cites an 18 December update describing continuing phased recovery.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"The HSJ article reporting NHS England's letter is paywalled; its content is read through excerpts and secondary coverage.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"Cyber Security and Resilience Bill: passed both Houses by mid-December 2026, Royal Assent not confirmed as of 15 December and not verified in this run.","context":"Provenance statement, not an indicator.","confidence":"medium"}],"references":["https://www.hsj.co.uk/patient-safety/government-demands-urgent-action-over-christmas-to-shore-up-nhs-cyber-defences/8125180.article","https://www.pslhub.org/news/government-demands-urgent-action-over-christmas-to-shore-up-nhs-cyber-defences-r10500/","https://www.gov.uk/government/news/temporary-disruption-to-some-dwp-online-services","https://www.securityweek.com/uks-biggest-spending-government-department-confirms-it-was-hit-by-a-cyberattack/","https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/12/102-900-fine-issued-to-nhs-dumfries-and-galloway-following-major-cyber-attack/","https://cybersecurityandresiliencebill.com/whos-affected/nhs-organisations"]},{"rank":10,"id":"TI-2026-12-31-010","title":"Watch list: KEV deadlines falling 1-2 January, UK leak-site claims unchanged, and three newly exploited edge products","cve_ids":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"],"vendor":"Multiple","affected_products":["Nu Html Checker / vnu-jar before 26.12.22","GLPI and GLPI GenericObject plugin","CAREL boss supervisory software","Systancia CyberElements Gate through 8.9.1 and Cleanroom through 4.6.1","MikoPBX","mailcow / SOGo before 2026-12b","Microsoft .NET Framework / IIS (NemesIIS)"],"category":"vulnerability_bundle","cvss_v3":9.8,"severity":"critical","exploitation_status":"exploited_in_the_wild","kev_listed":true,"kev_due_date":"2027-01-01","patch_available":"partial","first_reported":"2026-12-22","last_updated":"2026-12-30","confidence":"medium","summary":"Three things to carry into the new year, grouped because none alone needs a slot.\n\nDEADLINES. The four KEV additions of 29 December fall due tomorrow, 1 January: Nu.Validator CVE-2026-161211 (unauthenticated 9.8 code injection, the flaw behind the W3C breach, fixed in 26.12.22), GLPI CVE-2026-52728 and CVE-2020-15175 (chained to unauthenticated RCE), and CAREL boss CVE-2026-149358 (predictable credentials on a built-in privileged account in refrigeration and HVAC supervisory software, exploited as a zero-day in November). The Acronis cPanel plugin flaws also fall due 1 January. Then 2 January takes the Trellix, PaperCut and vCenter batch. vCenter CVE-2026-123903 is already overdue. For UK teams the Nu.Validator one is the sleeper: vnu-jar hides in CI pipelines and publishing toolchains where nobody thinks of it as a service that parses untrusted input.\n\nNEWLY EXPLOITED EDGE PRODUCTS. Systancia CyberElements is exploited in the wild per Orange Cyberdefense - CVE-2026-145722 (remote entry, CVSS 9.3 to 10 depending on source) chained with CVE-2026-145723 for root, affecting Gate through 8.9.1 and Cleanroom through 4.6.1, patched via the customer portal. MikoPBX CVE-2026-160790 is an exploited file-read flaw with no stable fixed release. A mailcow SOGo file-read flaw is exploited; update to 2026-12b. And NemesIIS CVE-2026-142748 - the subject of the NCSC's 9 December alert - is now being used to deploy ransomware, with Sorry ransomware deployed in four waves on 12-13 December and roughly 3,395 servers across about 3,066 organisations counted compromised as of 12 December.\n\nUK LEAK SITES, UNCHANGED. 2027 Dataleaks, linked by researchers to Silent Ransom Group / Luna Moth, has named 43 organisations since 6 December, heavily weighted to UK law firms: Bond Turner, Foot Anstey, Harrison Clark Rickerbys, Howard Kennedy, Slater and Gordon, Taylor Rose, VWV, Geldards, Farrer & Co, Thompsons Scotland and Ackroyd Legal. Taylor Rose, Howard Kennedy and Slater and Gordon have acknowledged incidents; the rest are unverified claims. Wasp's claim against Deloitte (listed 28 December, deadline 11 January) has no confirmation from the firm, and Wasp has a documented record of fabricated victims. Brit Insurance has still not been published by INC Ransom. No new UK listings were observed on 30 December.","recommended_actions":["Close the 1 January KEV items today: upgrade nu.validator/vnu-jar to 26.12.22, patch GLPI and the GenericObject plugin, and change the CAREL boss built-in privileged account credentials.","Grep dependency manifests, lockfiles and container images for vnu-jar and nu.validator including transitive dependencies. This is a build-chain exposure, not a web-estate one.","Patch Systancia CyberElements Gate and Cleanroom from the Systancia customer portal; the two flaws chain to root.","MikoPBX: no stable fix exists for CVE-2026-160790, so restrict access at the network layer.","Update mailcow to 2026-12b for the SOGo file-read flaw.","Confirm the December Microsoft updates are deployed for NemesIIS CVE-2026-142748; this is now a ransomware delivery vector and was the subject of an NCSC alert on 9 December.","Clear the overdue vCenter CVE-2026-123903 alongside CVE-2026-149566.","UK law firms and their clients: treat the 2027 Dataleaks listings as a prompt to check for Silent Ransom Group / Luna Moth tradecraft - callback phishing, remote-access tooling installed by a user, bulk file staging."],"kql":[{"platform":"defender_xdr","table":"DeviceFileEvents","name":"vnu-jar and nu.validator present in build and container estates","description":"Finds the 1 January deadline item where it actually lives: CI and publishing toolchains.","query":"DeviceFileEvents\n| where Timestamp > ago(60d)\n| where FileName has_any (\"vnu.jar\",\"vnu-jar\",\"validator.jar\") or FolderPath has \"nu.validator\"\n| summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Paths = make_set(FolderPath, 20) by DeviceName, FileName\n| order by LastSeen desc"},{"platform":"defender_xdr","table":"DeviceTvmSoftwareVulnerabilities","name":"Exposure check across every CVE on this watch list","description":"Single query to size the watch list against your own estate before the deadlines land.","query":"let WatchList = dynamic([\"CVE-2026-161211\",\"CVE-2026-52728\",\"CVE-2020-15175\",\"CVE-2026-149358\",\"CVE-2026-145722\",\"CVE-2026-145723\",\"CVE-2026-160790\",\"CVE-2026-142748\",\"CVE-2026-123903\"]);\nDeviceTvmSoftwareVulnerabilities\n| where CveId in (WatchList)\n| summarize Devices = dcount(DeviceId), DeviceList = make_set(DeviceName, 50) by CveId, SoftwareName, SoftwareVersion\n| order by Devices desc"},{"platform":"defender_xdr","table":"DeviceProcessEvents","name":"Ransomware precursors on IIS and .NET servers (NemesIIS)","description":"Targets the CVE-2026-142748 to ransomware path: shadow copy deletion and recovery tampering from web server processes.","query":"DeviceProcessEvents\n| where Timestamp > ago(30d)\n| where InitiatingProcessFileName in~ (\"w3wp.exe\",\"dotnet.exe\",\"aspnet_wp.exe\")\n| where ProcessCommandLine has_any (\"vssadmin\",\"shadowcopy\",\"wbadmin\",\"bcdedit\",\"recoveryenabled\",\"cipher /w\")\n| project Timestamp, DeviceName, FileName, ProcessCommandLine, InitiatingProcessFileName, AccountName\n| order by Timestamp desc"},{"platform":"defender_xdr","table":"DeviceNetworkEvents","name":"Remote-access tooling installed by a standard user (Luna Moth tradecraft)","description":"2027 Dataleaks is linked to Silent Ransom Group / Luna Moth, whose callback phishing ends in user-installed remote access.","query":"DeviceProcessEvents\n| where Timestamp > ago(30d)\n| where FileName has_any (\"zoho\",\"assist\",\"screenconnect\",\"anydesk\",\"atera\",\"syncro\",\"splashtop\",\"teamviewer\",\"rustdesk\")\n| where InitiatingProcessFileName has_any (\"chrome.exe\",\"msedge.exe\",\"firefox.exe\",\"outlook.exe\",\"explorer.exe\")\n| project Timestamp, DeviceName, FileName, ProcessCommandLine, InitiatingProcessFileName, AccountName\n| order by Timestamp desc"}],"iocs":[{"type":"filename","value":"vnu.jar","context":"Nu.Validator component. Versions before 26.12.22 are vulnerable to CVE-2026-161211. KEV due 1 January 2027.","confidence":"high"},{"type":"ttp","value":"Malicious schema submitted to a Nu.Validator web service for unauthenticated command execution","context":"CVE-2026-161211, the flaw used to breach W3C around 19-20 December.","confidence":"high"},{"type":"ttp","value":"Use of predictable credentials on a built-in privileged account in CAREL boss supervisory software","context":"CVE-2026-149358, confirmed by CAREL as exploited as a zero-day in November 2026.","confidence":"high"},{"type":"ttp","value":"Chaining CVE-2026-145722 (remote code execution) with CVE-2026-145723 (local privilege escalation) for root on Systancia CyberElements","context":"Reported exploited in the wild by Orange Cyberdefense.","confidence":"medium"},{"type":"ttp","value":"Exploitation of CVE-2026-142748 (NemesIIS) to deploy ransomware on Windows servers","context":"Sorry ransomware deployed in four waves on 12-13 December 2026; subject of the NCSC alert of 9 December.","confidence":"high"},{"type":"behaviour","value":"Shadow copy deletion or recovery tampering initiated by w3wp.exe or dotnet.exe","context":"Ransomware staging following NemesIIS exploitation.","confidence":"medium"},{"type":"ttp","value":"Callback phishing followed by user-installed legitimate remote-access tooling and bulk file staging","context":"Silent Ransom Group / Luna Moth tradecraft, the group researchers link to 2027 Dataleaks.","confidence":"medium"},{"type":"malware","value":"Sorry ransomware","context":"Deployed through NemesIIS CVE-2026-142748 exploitation in December 2026.","confidence":"medium"},{"type":"note","value":"Server counts for NemesIIS conflict between sources; approximately 3,395 servers across about 3,066 organisations is a 12 December tally and ransomware appeared in only a limited share of incidents.","context":"Provenance statement, not an indicator.","confidence":"medium"},{"type":"note","value":"Systancia KEV status is unresolved: one source states it is not catalogued in KEV, another is internally contradictory. CVSS is given as both 9.3 (Orange Cyberdefense) and 10 (CVE record / CERT-FR).","context":"Provenance statement, not an indicator.","confidence":"low"},{"type":"note","value":"MikoPBX CVE-2026-160790 and the mailcow SOGo flaw were each reported by a single aggregated source in this run and were not independently corroborated.","context":"Provenance statement, not an indicator.","confidence":"low"},{"type":"note","value":"All leak-site listings are criminal-group claims, not confirmed breaches. File counts are the group's own. Wasp has a documented record of fabricated victims. Brit Insurance countdown dates conflict between sources and the earlier has already passed without publication.","context":"Provenance statement, not an indicator.","confidence":"high"},{"type":"note","value":"No new UK organisations were observed listed on 2027 Dataleaks on 30 December; coverage of that site extends only to around 22 December, so absence of new listings is not confirmed.","context":"Provenance statement, not an indicator.","confidence":"low"},{"type":"note","value":"GLPI GenericObject fixed version differs between sources (2.14.15 versus 2.14.16). Confirm against the project.","context":"Provenance statement, not an indicator.","confidence":"medium"}],"references":["https://thehackernews.com/2026/12/cisa-flags-4-actively-exploited-flaws.html","https://www.cisa.gov/news-events/alerts/2026/12/29/cisa-adds-four-known-exploited-vulnerabilities-catalog","https://forethreat.com/news/systancia-cyberelements-gate-cleanroom-cve-2026-145722-exploited-dec-2026/","https://www.cve.org/CVERecord?id=CVE-2026-145722","https://www.cybersecuritydive.com/news/multiple-ransomware-microsoft-nemesiis-vulnerability/885914/","https://cybersecuritynews.com/microsoft-iis-flaw/","https://solicitornews.co.uk/law-firms-ransomware-leak-site-countdownv/","https://www.nacionale.com/en/articles/who-is-2027-dataleaks-hackers-uk-law-firms-silent-ransom-group-luna-moth"]}],"ioc_index":{"behaviour":[{"value":"Bulk retrieval or export of web form submission records","related_entry":"TI-2026-12-31-001","confidence":"medium"},{"value":"Child process of pc-app.exe, pc-server.exe or the PaperCut-bundled Java runtime executing a shell or interpreter","related_entry":"TI-2026-12-31-002","confidence":"high","related_cves":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"]},{"value":"Restricted PaperCut configuration settings changed by a low-privilege authenticated account","related_entry":"TI-2026-12-31-002","confidence":"high","related_cves":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"]},{"value":"PaperCut application server reachable from the internet on its web or print-release ports","related_entry":"TI-2026-12-31-002","confidence":"high","related_cves":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"]},{"value":"Inbound mail from newly registered domains resembling rs-online or rsgroup addressed to accounts payable","related_entry":"TI-2026-12-31-003","confidence":"medium"},{"value":"Unauthorised direct debit mandates set up using exposed sort code and account number","related_entry":"TI-2026-12-31-004","confidence":"medium"},{"value":"HTTP requests to the HX Console carrying a Host header that does not match the console FQDN","related_entry":"TI-2026-12-31-005","confidence":"high","related_cves":["CVE-2026-107101","CVE-2026-13403","CVE-2026-107105"]},{"value":"Authenticated HX Console session with no preceding credential validation event","related_entry":"TI-2026-12-31-005","confidence":"medium","related_cves":["CVE-2026-107101","CVE-2026-13403","CVE-2026-107105"]},{"value":"New HX Console administrator accounts, API tokens or detection policy exclusions","related_entry":"TI-2026-12-31-005","confidence":"medium","related_cves":["CVE-2026-107101","CVE-2026-13403","CVE-2026-107105"]},{"value":"Shell, net.exe or download utility spawned by the HaloPSA application pool or service","related_entry":"TI-2026-12-31-006","confidence":"high"},{"value":"API credential created or modified inside HaloPSA from 27 December 2026 onward","related_entry":"TI-2026-12-31-006","confidence":"high"},{"value":"Local Windows account created on a PSA host, or unauthorised in-product password change","related_entry":"TI-2026-12-31-006","confidence":"high"},{"value":"Unauthenticated requests to the appliance management REST API from external addresses","related_entry":"TI-2026-12-31-007","confidence":"high","related_cves":["CVE-2026-152654"]},{"value":"Appliance configuration read or export with no corresponding administrator authentication event","related_entry":"TI-2026-12-31-007","confidence":"medium","related_cves":["CVE-2026-152654"]},{"value":"New appliance administrator accounts, altered authentication policy or disabled logging on SMA 1000","related_entry":"TI-2026-12-31-007","confidence":"medium","related_cves":["CVE-2026-152654"]},{"value":"Shell or interpreter execution originating from vCenter appliance services","related_entry":"TI-2026-12-31-008","confidence":"high","related_cves":["CVE-2026-149566"]},{"value":"Unexpected modification of vCenter mail, SMTP or alarm-action configuration","related_entry":"TI-2026-12-31-008","confidence":"medium","related_cves":["CVE-2026-149566"]},{"value":"New vCenter administrator accounts or privilege grants","related_entry":"TI-2026-12-31-008","confidence":"medium","related_cves":["CVE-2026-149566"]},{"value":"Privileged administrative activity during holiday periods outside documented change approval","related_entry":"TI-2026-12-31-009","confidence":"medium"},{"value":"Shadow copy deletion or recovery tampering initiated by w3wp.exe or dotnet.exe","related_entry":"TI-2026-12-31-010","confidence":"medium","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]}],"filename":[{"value":"vnu.jar","related_entry":"TI-2026-12-31-010","confidence":"high","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]}],"malware":[{"value":"Sorry ransomware","related_entry":"TI-2026-12-31-010","confidence":"medium","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]}],"note":[{"value":"No attacker infrastructure, hashes or IP addresses have been published. Detection must be behavioural.","related_entry":"TI-2026-12-31-001","confidence":"high"},{"value":"New in this window is the 150-plus figure and the 23 December incident date. The reversal of the no-financial-data assurance occurred on 27 December and was reported in the 28 December edition of this feed; it is not a new development.","related_entry":"TI-2026-12-31-001","confidence":"high"},{"value":"Dates conflict across sources: 23 December as the incident date, 25 December as the first public statement, 27 December as the reversal, 29 December as the 150-plus quantification. The figure is the council's own, reported secondhand.","related_entry":"TI-2026-12-31-001","confidence":"medium"},{"value":"A supplier link to Granicus was raised by one outlet which simultaneously stated it had no evidence connecting the incident to that company. Unsubstantiated.","related_entry":"TI-2026-12-31-001","confidence":"low"},{"value":"This entry reverses the 30 December report, which downgraded the PaperCut bundle to unconfirmed exploitation. CISA's 30 December KEV addition supersedes that assessment, CVE-2026-160619 included.","related_entry":"TI-2026-12-31-002","confidence":"high","related_cves":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"]},{"value":"CISA's alert names four PaperCut CVEs. Three are consistently identified across sources (CVE-2026-94182, CVE-2026-160616, CVE-2026-160619); the fourth is not reliably named in secondary reporting and cisa.gov was unreachable in this run.","related_entry":"TI-2026-12-31-002","confidence":"medium","related_cves":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"]},{"value":"CVSS figures conflict: CVE-2026-94182 is given as 9.3 and 9.8, CVE-2026-160616 as 7.1 and 6.5. Remediation dates of 2 and 13 January come from secondary reporting.","related_entry":"TI-2026-12-31-002","confidence":"medium","related_cves":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"]},{"value":"PaperCut has published no flaw-level technical detail, no indicators and no evidence substantiating the AI attribution beyond its own assessment.","related_entry":"TI-2026-12-31-002","confidence":"medium","related_cves":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"]},{"value":"RS Group has not said whether data was exfiltrated, has not disclosed the attack vector, and no threat group has claimed the incident. There are no technical indicators.","related_entry":"TI-2026-12-31-003","confidence":"high"},{"value":"Figures conflict between outlets: share fall reported as approximately 6.6 per cent and approximately 8 per cent; analyst profit consensus as GBP 273 million and as a GBP 242-286 million range.","related_entry":"TI-2026-12-31-003","confidence":"medium"},{"value":"No attacker infrastructure, malware or hashes have been published. Vodafone has not disclosed the access route and no group has claimed the incident.","related_entry":"TI-2026-12-31-004","confidence":"high"},{"value":"Data categories differ between outlets. Vodafone has not published a definitive list, so the full scope is unconfirmed; the fewer-than-25,000 figure is the company's own.","related_entry":"TI-2026-12-31-004","confidence":"medium"},{"value":"No new Vodafone disclosure occurred in this 24-hour window. The detection date of 22 December and the customer notification of 27 December were reported in the 28 December edition of this feed. Retained for the active fraud exposure, not because anything changed.","related_entry":"TI-2026-12-31-004","confidence":"high"},{"value":"Patch status is contradicted between sources: one cites a hotfix for 10.0.5 under Trellix support article 000015975, another states no fixed version is published. Verify with Trellix.","related_entry":"TI-2026-12-31-005","confidence":"low","related_cves":["CVE-2026-107101","CVE-2026-13403","CVE-2026-107105"]},{"value":"NCSC-NL's exploitation statement (advisory NCSC-2026-0568) covers all three CVEs collectively and gives no per-CVE timeline. One source reports ENISA listed CVE-2026-107101 as exploited on 16 December while asserting it is not in CISA KEV; the latter is now superseded.","related_entry":"TI-2026-12-31-005","confidence":"medium","related_cves":["CVE-2026-107101","CVE-2026-13403","CVE-2026-107105"]},{"value":"No attacker IP addresses, hashes or victim details have been published for this chain.","related_entry":"TI-2026-12-31-005","confidence":"high","related_cves":["CVE-2026-107101","CVE-2026-13403","CVE-2026-107105"]},{"value":"Hosted HaloPSA was taken offline at 22:37 UTC on 27 December across UK, EU, Canada, US, Asia-Pacific and South Africa, and reported fully patched by 06:25 UTC on 28 December. The shutdown did not cover self-hosted installations.","related_entry":"TI-2026-12-31-006","confidence":"high"},{"value":"CVE identifier contested. Some sources report no CVE assigned and no KEV listing; reporting dated 30 December uses CVE-2026-160777 at CVSS v4 9.3. Treated as unverified, so the cve_ids field is left empty.","related_entry":"TI-2026-12-31-006","confidence":"low"},{"value":"Exploitation status is contested. Halo confirmed exploitation of unpatched self-hosted servers on 28 December and Huntress observed attempts against one organisation, while at least one tracker still described exploitation as unconfirmed on 29 December.","related_entry":"TI-2026-12-31-006","confidence":"medium"},{"value":"Fixed-version numbers 2.250.115 and 2.264.9 are consistent across sources. No attacker IP addresses or hashes have been published.","related_entry":"TI-2026-12-31-006","confidence":"high"},{"value":"Neither the KEV entry nor the NVD record publishes indicators of compromise. CISA has not disclosed victims or attackers.","related_entry":"TI-2026-12-31-007","confidence":"high","related_cves":["CVE-2026-152654"]},{"value":"Fixed build conflicts between sources: 12.4.3-04052 versus 12.4.3-03670. The latter appears to be a vulnerable build. Confirm against SNWLID-2026-0024.","related_entry":"TI-2026-12-31-007","confidence":"medium","related_cves":["CVE-2026-152654"]},{"value":"No public source describes the attack chain, the campaign or the actors behind exploitation. No indicators have been published.","related_entry":"TI-2026-12-31-008","confidence":"high","related_cves":["CVE-2026-149566"]},{"value":"Fixed builds for 9.0.x conflict: 9.0.2.0400 in one source, 'affected, see advisory' in others. One source states 8.0 U3m does not remediate this flaw. Verify against VMSA-2026-0012.","related_entry":"TI-2026-12-31-008","confidence":"medium","related_cves":["CVE-2026-149566"]},{"value":"At least one tracker still shows this CVE as not KEV-listed; that page reflects a 21 December catalogue snapshot predating the 30 December addition.","related_entry":"TI-2026-12-31-008","confidence":"high","related_cves":["CVE-2026-149566"]},{"value":"No central UK government body published a new statement in this 24-hour window. All items are carried forward.","related_entry":"TI-2026-12-31-009","confidence":"high"},{"value":"DWP: the AI-enabled attribution rests on the Prime Minister's 30 November statement to Parliament with no supporting evidence published; tools, entry route and actors are all undisclosed. Credential rotation has never been publicly confirmed.","related_entry":"TI-2026-12-31-009","confidence":"medium"},{"value":"DWP recovery dates conflict: the GOV.UK notice's latest listed change is 8 December, while one outlet cites an 18 December update describing continuing phased recovery.","related_entry":"TI-2026-12-31-009","confidence":"medium"},{"value":"The HSJ article reporting NHS England's letter is paywalled; its content is read through excerpts and secondary coverage.","related_entry":"TI-2026-12-31-009","confidence":"medium"},{"value":"Cyber Security and Resilience Bill: passed both Houses by mid-December 2026, Royal Assent not confirmed as of 15 December and not verified in this run.","related_entry":"TI-2026-12-31-009","confidence":"medium"},{"value":"Server counts for NemesIIS conflict between sources; approximately 3,395 servers across about 3,066 organisations is a 12 December tally and ransomware appeared in only a limited share of incidents.","related_entry":"TI-2026-12-31-010","confidence":"medium","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]},{"value":"Systancia KEV status is unresolved: one source states it is not catalogued in KEV, another is internally contradictory. CVSS is given as both 9.3 (Orange Cyberdefense) and 10 (CVE record / CERT-FR).","related_entry":"TI-2026-12-31-010","confidence":"low","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]},{"value":"MikoPBX CVE-2026-160790 and the mailcow SOGo flaw were each reported by a single aggregated source in this run and were not independently corroborated.","related_entry":"TI-2026-12-31-010","confidence":"low","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]},{"value":"All leak-site listings are criminal-group claims, not confirmed breaches. File counts are the group's own. Wasp has a documented record of fabricated victims. Brit Insurance countdown dates conflict between sources and the earlier has already passed without publication.","related_entry":"TI-2026-12-31-010","confidence":"high","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]},{"value":"No new UK organisations were observed listed on 2027 Dataleaks on 30 December; coverage of that site extends only to around 22 December, so absence of new listings is not confirmed.","related_entry":"TI-2026-12-31-010","confidence":"low","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]},{"value":"GLPI GenericObject fixed version differs between sources (2.14.15 versus 2.14.16). Confirm against the project.","related_entry":"TI-2026-12-31-010","confidence":"medium","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]}],"port":[{"value":"443, 8443, 10443","related_entry":"TI-2026-12-31-007","confidence":"medium","related_cves":["CVE-2026-152654"]}],"ttp":[{"value":"Exposure of financial data submitted through public-sector web forms","related_entry":"TI-2026-12-31-001","confidence":"high"},{"value":"Follow-on phishing and vishing impersonating council contact about the breach","related_entry":"TI-2026-12-31-001","confidence":"medium"},{"value":"AI-generated multi-step attack chains against internet-facing PaperCut NG/MF servers","related_entry":"TI-2026-12-31-002","confidence":"medium","related_cves":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"]},{"value":"Supplier impersonation and invoice redirection leveraging a publicly disclosed distributor incident","related_entry":"TI-2026-12-31-003","confidence":"medium"},{"value":"Fraud calls and phishing quoting bank sort code, account number and a recent device purchase to establish legitimacy","related_entry":"TI-2026-12-31-004","confidence":"high"},{"value":"SIM swap and port-out attempts against affected mobile accounts","related_entry":"TI-2026-12-31-004","confidence":"medium"},{"value":"Authentication bypass via Host header injection against Trellix HX Console","related_entry":"TI-2026-12-31-005","confidence":"high","related_cves":["CVE-2026-107101","CVE-2026-13403","CVE-2026-107105"]},{"value":"Chaining of CVE-2026-107101, CVE-2026-13403 and CVE-2026-107105 for authentication bypass and arbitrary code execution","related_entry":"TI-2026-12-31-005","confidence":"medium","related_cves":["CVE-2026-107101","CVE-2026-13403","CVE-2026-107105"]},{"value":"Unauthenticated exploit chain achieving SYSTEM-level code execution on HaloPSA ('Halo2Shell')","related_entry":"TI-2026-12-31-006","confidence":"high"},{"value":"Pivot from a compromised PSA into downstream client estates using stored MSP credentials","related_entry":"TI-2026-12-31-006","confidence":"medium"},{"value":"Authentication bypass against the SMA 1000 management console REST API","related_entry":"TI-2026-12-31-007","confidence":"high","related_cves":["CVE-2026-152654"]},{"value":"OS command injection via the vCenter sendmail workflow by an authenticated administrator","related_entry":"TI-2026-12-31-008","confidence":"high","related_cves":["CVE-2026-149566"]},{"value":"Targeting of UK public sector bodies during holiday low-staffing periods","related_entry":"TI-2026-12-31-009","confidence":"high"},{"value":"Phishing and fraud leveraging HMRC taxpayer data from the 2023 breach","related_entry":"TI-2026-12-31-009","confidence":"medium"},{"value":"Malicious schema submitted to a Nu.Validator web service for unauthenticated command execution","related_entry":"TI-2026-12-31-010","confidence":"high","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]},{"value":"Use of predictable credentials on a built-in privileged account in CAREL boss supervisory software","related_entry":"TI-2026-12-31-010","confidence":"high","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]},{"value":"Chaining CVE-2026-145722 (remote code execution) with CVE-2026-145723 (local privilege escalation) for root on Systancia CyberElements","related_entry":"TI-2026-12-31-010","confidence":"medium","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]},{"value":"Exploitation of CVE-2026-142748 (NemesIIS) to deploy ransomware on Windows servers","related_entry":"TI-2026-12-31-010","confidence":"high","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]},{"value":"Callback phishing followed by user-installed legitimate remote-access tooling and bulk file staging","related_entry":"TI-2026-12-31-010","confidence":"medium","related_cves":["CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"]}],"uri_path":[{"value":"/rpc/api/xmlrpc","related_entry":"TI-2026-12-31-002","confidence":"high","related_cves":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619"]}]},"summary_statistics":{"total_entries":10,"actively_exploited":6,"public_poc_available":0,"exploitation_reported_unconfirmed":4,"no_known_exploitation":0,"kev_listed":5,"new_kev_additions_in_window":8,"kev_deadline_2026_12_31":1,"kev_deadline_2027_01_01":4,"kev_deadline_2027_01_02":8,"no_patch_available":4,"partial_patch_available":3,"full_patch_available":3,"entries_with_no_cve_id":5,"total_cves_referenced":17,"cves_referenced":["CVE-2026-94182","CVE-2026-160616","CVE-2026-160619","CVE-2026-107101","CVE-2026-13403","CVE-2026-107105","CVE-2026-152654","CVE-2026-149566","CVE-2026-161211","CVE-2026-52728","CVE-2020-15175","CVE-2026-149358","CVE-2026-145722","CVE-2026-145723","CVE-2026-160790","CVE-2026-142748","CVE-2026-123903"],"additional_cves_tracked_outside_top_ten":["CVE-2026-145693","CVE-2026-160777","CVE-2026-81578","CVE-2026-82078"],"total_kql_queries":32,"total_iocs":79,"actionable_iocs_excluding_notes":43,"provenance_note_iocs":36,"uk_government_and_public_sector_entries":2,"uk_corporate_entries":2,"technical_vulnerability_entries":6,"corrections_issued_this_window":["The PaperCut NG/MF bundle (TI-2026-12-31-002) is restored to 'exploited_in_the_wild'. The 30 December report downgraded it to unconfirmed exploitation; CISA's KEV addition of 30 December supersedes that assessment and includes CVE-2026-160619, the identifier that report specifically described as not confirmed exploited. The downgrade was wrong and this entry reverses it."],"new_in_this_window":["Camden Council quantified its breach for the first time: more than 150 residents' bank account details exposed, with the incident now dated to 23 December and NCSC supporting the response","CISA added eight actively exploited flaws to KEV on 30 December: four in PaperCut NG/MF, three in Trellix HX Console and one in VMware vCenter","RS Group disclosed on 30 December that a cyber incident across EMEA and Asia Pacific will cut revenue by up to GBP 100 million, with shares falling 6.6 to 8 per cent and profit expected towards the lower end of forecasts","Trellix HX Console CVE-2026-107101 is an unauthenticated authentication bypass via Host header injection, reportedly chainable with CVE-2026-13403 and CVE-2026-107105 for code execution on the EDR console","The HaloPSA timeline resolved: hosted instances taken offline globally at 22:37 UTC on 27 December and confirmed patched by 06:25 UTC on 28 December; self-hosted servers were never covered","Microsoft NemesIIS CVE-2026-142748 is now a ransomware delivery vector, with Sorry ransomware deployed in four waves on 12-13 December","No central UK government body published a new statement in this window"],"unchanged_but_tracked":["Vodafone UK: breach of fewer than 25,000 customers including bank account numbers with sort codes, detected 22 December and notified 27 December, reported in the 28 December edition. No new disclosure in this window; retained at rank 4 for the active fraud exposure","NHS England's 22 December letter to trust chief executives and chairs: act within a week over Christmas, patch internet-connected systems, deploy Defender, permit national disabling of suspicious devices, and name holiday change approvers","DWP day 35: vast majority of public-facing services restored after the 26 November attack, AI-enabled attribution unevidenced, credential rotation never publicly confirmed","HMRC: 2023 breach disclosed 18 December affecting approximately 8.5 million people, ICO reprimand rather than a fine, no individual notification","East Midlands Ambulance Service assessing a data breach with a criminal investigation open at the East Midlands Special Operations Unit","2027 Dataleaks (linked to Silent Ransom Group / Luna Moth): 43 organisations named since 6 December, heavily weighted to UK law firms, three of which have acknowledged incidents","Wasp's claim against Deloitte, listed 28 December with an 11 January deadline, unconfirmed by the firm","Brit Insurance still unpublished by INC Ransom, with conflicting countdown dates and the earlier already passed","Exchange OWA CVE-2026-145693 with no permanent patch, and Exchange 2016 and 2019 described as permanently vulnerable","National Cyber Action Plan of 9 December and the public sector and CNI ransom payment ban; Cyber Security and Resilience Bill awaiting Royal Assent","FSB Centre 16 sanctioned 14 December over the June attack on UK energy"],"watch_list":["KEV remediation 31 December 2026 (today): SonicWall SMA 1000 CVE-2026-152654","KEV remediation 1 January 2027: Nu.Validator CVE-2026-161211, GLPI CVE-2026-52728 and CVE-2020-15175, CAREL boss CVE-2026-149358, and the Acronis cPanel plugin flaws","KEV remediation 2 January 2027: the Trellix HX Console, PaperCut and VMware vCenter batch of 30 December, with 13 January reported for part of it","VMware vCenter CVE-2026-123903 already overdue on KEV","RS Group: whether data was exfiltrated, and any leak-site listing naming the company","Camden Council's next update, for cause, total residents affected and ICO notification status","Whether Vodafone extends the affected population beyond 25,000 or confirms the full data categories","Post-patch scanning surge against PaperCut NG/MF endpoints, following the August 2026 pattern","Trellix confirmation of whether a fixed HX Console build exists","Compromise assessments on self-hosted HaloPSA instances exposed between 27 and 28 December"]}}</script>
+<script id="ti-index" type="application/json">{"generated_for":"2026-12-31","reports":[{"date":"2026-10-12","file":"ti-report-2026-10-12.html","check_performed_at":"2026-10-12T13:30:00Z","entries":10,"actively_exploited":8,"kev_listed":3,"no_patch":4,"cves":18,"headline":"Bricksforge WordPress Plugin Unauthenticated File Upload to RCE (CVSS 10.0) Under Automated Mass Exploitation (CVE-2026-85097)","headline_status":"exploited_in_the_wild"},{"date":"2026-10-13","file":"ti-report-2026-10-13.html","check_performed_at":"2026-10-13T12:06:00Z","entries":4,"actively_exploited":1,"kev_listed":1,"no_patch":2,"cves":3,"headline":"Citrix NetScaler ADC/Gateway Zero-Days Under Active Exploitation - NCSC and NHS England Alerts; UK Follow-on SAML Flaw Pending (CVE-2026-88771, CVE-2026-88772, CVE-2026-107406)","headline_status":"exploited_in_the_wild"},{"date":"2026-10-14","file":"ti-report-2026-10-14.html","check_performed_at":"2026-10-14T12:00:00Z","entries":4,"actively_exploited":1,"kev_listed":1,"no_patch":2,"cves":3,"headline":"Citrix NetScaler ADC/Gateway Zero-Days Under Active Exploitation - NCSC and NHS England Alerts; UK Follow-on SAML Flaw Pending (CVE-2026-88771, CVE-2026-88772, CVE-2026-107406)","headline_status":"exploited_in_the_wild"},{"date":"2026-10-15","file":"ti-report-2026-10-15.html","check_performed_at":"2026-10-15T12:00:00Z","entries":7,"actively_exploited":3,"kev_listed":3,"no_patch":3,"cves":8,"headline":"Citrix NetScaler ADC/Gateway Zero-Days Under Active Exploitation - NCSC and NHS England Alerts; UK Follow-on SAML Flaw Pending (CVE-2026-88771, CVE-2026-88772, CVE-2026-107406)","headline_status":"exploited_in_the_wild"},{"date":"2026-10-16","file":"ti-report-2026-10-16.html","check_performed_at":"2026-10-16T12:00:00Z","entries":10,"actively_exploited":6,"kev_listed":3,"no_patch":3,"cves":8,"headline":"Legal Aid Agency (MoJ) Breach Scope Widened - Records Back to 1978 and HMPPS Probation Data Found in Stolen Set","headline_status":"exploited_in_the_wild"},{"date":"2026-10-17","file":"ti-report-2026-10-17.html","check_performed_at":"2026-10-17T12:00:00Z","entries":10,"actively_exploited":7,"kev_listed":4,"no_patch":3,"cves":9,"headline":"Legal Aid Agency (MoJ) Breach Scope Widened - Records Back to 1978 and HMPPS Probation Data Found in Stolen Set","headline_status":"exploited_in_the_wild"},{"date":"2026-10-18","file":"ti-report-2026-10-18.html","check_performed_at":"2026-10-18T12:00:00Z","entries":10,"actively_exploited":7,"kev_listed":4,"no_patch":3,"cves":9,"headline":"Legal Aid Agency (MoJ) Breach Scope Widened - Records Back to 1978 and HMPPS Probation Data Found in Stolen Set","headline_status":"exploited_in_the_wild"},{"date":"2026-10-19","file":"ti-report-2026-10-19.html","check_performed_at":"2026-10-19T12:00:00Z","entries":10,"actively_exploited":7,"kev_listed":4,"no_patch":3,"cves":9,"headline":"Legal Aid Agency (MoJ) Breach Scope Widened - Records Back to 1978 and HMPPS Probation Data Found in Stolen Set","headline_status":"exploited_in_the_wild"},{"date":"2026-10-20","file":"ti-report-2026-10-20.html","check_performed_at":"2026-10-20T12:00:00Z","entries":10,"actively_exploited":7,"kev_listed":4,"no_patch":3,"cves":9,"headline":"Legal Aid Agency (MoJ) Breach Scope Widened - Records Back to 1978 and HMPPS Probation Data Found in Stolen Set","headline_status":"exploited_in_the_wild"},{"date":"2026-10-21","file":"ti-report-2026-10-21.html","check_performed_at":"2026-10-21T12:00:00Z","entries":10,"actively_exploited":7,"kev_listed":4,"no_patch":3,"cves":9,"headline":"Legal Aid Agency (MoJ) Breach Scope Widened - Records Back to 1978 and HMPPS Probation Data Found in Stolen Set","headline_status":"exploited_in_the_wild"},{"date":"2026-10-22","file":"ti-report-2026-10-22.html","check_performed_at":"2026-10-22T12:00:00Z","entries":10,"actively_exploited":6,"kev_listed":4,"no_patch":3,"cves":11,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploitation_attempts_reported_unconfirmed"},{"date":"2026-10-23","file":"ti-report-2026-10-23.html","check_performed_at":"2026-10-23T12:00:00Z","entries":10,"actively_exploited":7,"kev_listed":4,"no_patch":3,"cves":11,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-10-24","file":"ti-report-2026-10-24.html","check_performed_at":"2026-10-24T12:00:00Z","entries":10,"actively_exploited":8,"kev_listed":5,"no_patch":2,"cves":12,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-10-25","file":"ti-report-2026-10-25.html","check_performed_at":"2026-10-25T12:00:00Z","entries":10,"actively_exploited":8,"kev_listed":5,"no_patch":2,"cves":12,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-10-26","file":"ti-report-2026-10-26.html","check_performed_at":"2026-10-26T12:00:00Z","entries":10,"actively_exploited":8,"kev_listed":5,"no_patch":2,"cves":12,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-10-27","file":"ti-report-2026-10-27.html","check_performed_at":"2026-10-27T12:00:00Z","entries":10,"actively_exploited":8,"kev_listed":6,"no_patch":2,"cves":12,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-10-28","file":"ti-report-2026-10-28.html","check_performed_at":"2026-10-28T10:45:00Z","entries":10,"actively_exploited":8,"kev_listed":6,"no_patch":2,"cves":12,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-10-29","file":"ti-report-2026-10-29.html","check_performed_at":"2026-10-29T10:45:00Z","entries":10,"actively_exploited":8,"kev_listed":6,"no_patch":2,"cves":12,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-10-30","file":"ti-report-2026-10-30.html","check_performed_at":"2026-10-30T10:45:00Z","entries":10,"actively_exploited":8,"kev_listed":6,"no_patch":2,"cves":12,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-10-31","file":"ti-report-2026-10-31.html","check_performed_at":"2026-10-31T10:45:00Z","entries":10,"actively_exploited":8,"kev_listed":6,"no_patch":2,"cves":10,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-01","file":"ti-report-2026-11-01.html","check_performed_at":"2026-11-01T10:45:00Z","entries":10,"actively_exploited":8,"kev_listed":6,"no_patch":2,"cves":10,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-02","file":"ti-report-2026-11-02.html","check_performed_at":"2026-11-02T10:45:00Z","entries":10,"actively_exploited":8,"kev_listed":6,"no_patch":2,"cves":10,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-03","file":"ti-report-2026-11-03.html","check_performed_at":"2026-11-03T10:45:00Z","entries":10,"actively_exploited":7,"kev_listed":5,"no_patch":2,"cves":11,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-05","file":"ti-report-2026-11-05.html","check_performed_at":"2026-11-05T10:45:00Z","entries":10,"actively_exploited":7,"kev_listed":4,"no_patch":2,"cves":9,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-06","file":"ti-report-2026-11-06.html","check_performed_at":"2026-11-06T10:45:00Z","entries":10,"actively_exploited":7,"kev_listed":3,"no_patch":2,"cves":9,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-07","file":"ti-report-2026-11-07.html","check_performed_at":"2026-11-07T10:45:00Z","entries":10,"actively_exploited":6,"kev_listed":2,"no_patch":2,"cves":6,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-08","file":"ti-report-2026-11-08.html","check_performed_at":"2026-11-08T10:45:00Z","entries":10,"actively_exploited":6,"kev_listed":2,"no_patch":2,"cves":6,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-09","file":"ti-report-2026-11-09.html","check_performed_at":"2026-11-09T10:45:00Z","entries":10,"actively_exploited":6,"kev_listed":2,"no_patch":2,"cves":6,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-10","file":"ti-report-2026-11-10.html","check_performed_at":"2026-11-10T10:45:00Z","entries":10,"actively_exploited":6,"kev_listed":2,"no_patch":2,"cves":6,"headline":"'PHP2Shell' Critical PHP Flaws (CVE-2026-109618, CVE-2026-109619) - NCSC Patch-or-Isolate Alert Forces UK Councils, NHS Boards and Met Police Sites Offline","headline_status":"exploited_in_the_wild"},{"date":"2026-11-11","file":"ti-report-2026-11-11.html","check_performed_at":"2026-11-11T10:45:00Z","entries":10,"actively_exploited":7,"kev_listed":6,"no_patch":1,"cves":15,"headline":"HM Government of Gibraltar Microsoft 365 Cloud Environment Compromised - UK NCSC Partner Team Deployed, Incident Declared Contained but Exfiltration Unresolved","headline_status":"exploited_in_the_wild"},{"date":"2026-11-12","file":"ti-report-2026-11-12.html","check_performed_at":"2026-11-12T10:45:00Z","entries":10,"actively_exploited":5,"kev_listed":3,"no_patch":3,"cves":20,"headline":"Apache HTTP Server HTTP/2 Pre-Auth Remote Code Execution (CVE-2026-119618, CVSS 9.8) - Fix Released 11 November, Reliable Exploit Demonstrated, Debian/Amazon Linux Packages Still Lagging","headline_status":"public_poc_available"},{"date":"2026-11-13","file":"ti-report-2026-11-13.html","check_performed_at":"2026-11-13T10:45:00Z","entries":10,"actively_exploited":5,"kev_listed":2,"no_patch":3,"cves":12,"headline":"ConnectWise ScreenConnect Cloud Consoles Hijacked Through 'RMM+' Third-Party Extension - 'SCKit' Toolkit Pushed to 288 Endpoints Across 48 Organisations in 90 Minutes; ConnectWise Disables Five Extensions Across ~400 Environments","headline_status":"exploited_in_the_wild"},{"date":"2026-11-14","file":"ti-report-2026-11-14.html","check_performed_at":"2026-11-14T10:45:00Z","entries":10,"actively_exploited":8,"kev_listed":4,"no_patch":4,"cves":13,"headline":"Microsoft 365 Global Outage (Friday 13 November) Weaponised Against UK Government Within Hours: HMRC Warns of Fake 'Microsoft' Calls Harvesting HMRC Sign-In Credentials (11:55 UTC), NCSC Warns UK Businesses of IT-Helpdesk Impersonation, Councils Report the Same Calls","headline_status":"exploited_in_the_wild"},{"date":"2026-11-15","file":"ti-report-2026-11-15.html","check_performed_at":"2026-11-15T10:45:00Z","entries":10,"actively_exploited":7,"kev_listed":2,"no_patch":4,"cves":16,"headline":"Microsoft 365 Outage Weaponised Against UK Government: Microsoft Threat Intelligence Has Now Published the Phishing Infrastructure (Three Sender Domains, One Landing Domain, the Real Incident Reference EX1550543) - Blockable Indicators for the First Time, and the HMRC/NCSC Vishing Wave Still Unpatched Because It Needs No Patch","headline_status":"exploited_in_the_wild"},{"date":"2026-11-16","file":"ti-report-2026-11-16.html","check_performed_at":"2026-11-16T10:45:00Z","entries":10,"actively_exploited":8,"kev_listed":2,"no_patch":3,"cves":20,"headline":"UK Government Confirms It Is Working With Retailers to 'Understand and Mitigate the Impact' of the Refrigeration-Control Attacks - a Statement Dated Today, Making This the Only New UK Government Development Inside the Window and Turning a European OT Campaign Into a UK-Managed Incident","headline_status":"exploited_in_the_wild"},{"date":"2026-11-17","file":"ti-report-2026-11-17.html","check_performed_at":"2026-11-17T10:45:00Z","entries":10,"actively_exploited":8,"kev_listed":2,"no_patch":2,"cves":20,"headline":"'OPTIMJACK': the Optimizely Experimentation Platform Was Hijacked to Serve a Card Skimmer, Crypto Clipper and iOS Exploit Kit From 178 Organisations' Own Domains - the BBC's Snippet Was the First One Infected, and HSBC Sits in a Cohort of 32 Banking and Finance Brands","headline_status":"exploited_in_the_wild"},{"date":"2026-11-18","file":"ti-report-2026-11-18.html","check_performed_at":"2026-11-18T10:45:00Z","entries":10,"actively_exploited":6,"kev_listed":2,"no_patch":3,"cves":21,"headline":"'Java4Shell' CVE-2026-114938: CISA and the Canadian Cyber Centre Issued a Joint 'Patch Immediately' Alert on 17 November for an Unauthenticated RCE in the OpenJDK Base64 Decoder That Is Pre-Auth in Default Confluence, Jira, Jenkins and Keycloak","headline_status":"public_poc_available"},{"date":"2026-11-19","file":"ti-report-2026-11-19.html","check_performed_at":"2026-11-19T10:45:00Z","entries":10,"actively_exploited":7,"kev_listed":3,"no_patch":3,"cves":15,"headline":"'NGINX2Root' CVE-2026-123007 Disclosed 18 November: A Ten-Year-Old HTTP/2 Flow-Control Integer Underflow Gives Unauthenticated Remote Code Execution on the Web Server Layer That Fronts Most of the UK Government and Corporate Web Estate, and a Public Proof of Concept Is Already Out","headline_status":"public_poc_available"},{"date":"2026-11-20","file":"ti-report-2026-11-20.html","check_performed_at":"2026-11-20T10:45:00Z","entries":10,"actively_exploited":4,"kev_listed":2,"no_patch":4,"cves":24,"headline":"UK Government: Transport for London Took Its Oyster Photocard Website Offline After Attackers Compromised Customer Accounts - Around 265,000 People's Names, Home Addresses, Dates of Birth and Security Question Answers Exposed, ICO Notified, Entry Point Undisclosed","headline_status":"exploited_in_the_wild"},{"date":"2026-11-21","file":"ti-report-2026-11-21.html","check_performed_at":"2026-11-21T10:45:00Z","entries":10,"actively_exploited":5,"kev_listed":3,"no_patch":4,"cves":15,"headline":"VMware vCenter CVE-2026-123890 Confirmed Exploited as a Zero-Day Since Early September by ARMORY CASTLE (ex-UNC5221) - Added to CISA KEV on 20 November with a 23 November Deadline, and NHS England Digital Has Issued Its Own Cyber Alert CC-4899","headline_status":"exploited_in_the_wild"},{"date":"2026-11-22","file":"ti-report-2026-11-22.html","check_performed_at":"2026-11-22T10:45:00Z","entries":10,"actively_exploited":7,"kev_listed":5,"no_patch":4,"cves":17,"headline":"VMware vCenter CVE-2026-123890: CISA KEV Deadline Falls Tomorrow (Monday 23 November) - Mandiant's CTO Confirms Multiple Investigated Intrusions, and the Published Fixed-Build List Contains No 7.0 Release","headline_status":"exploited_in_the_wild"},{"date":"2026-11-24","file":"ti-report-2026-11-24.html","check_performed_at":"2026-11-24T11:15:00Z","entries":10,"actively_exploited":7,"kev_listed":5,"no_patch":4,"cves":15,"headline":"NEW AND THE MOST CONSEQUENTIAL ITEM OF THE WINDOW: Attackers Exploited an Azure API Management Classic Flaw to Steal Customer Secrets, Norway's NSM Has Tied It to Attacks on Its Energy Sector, There Is NO CVE, NO Customer-Visible Log, and Microsoft's Fix Does NOT Invalidate Anything Already Taken - If You Run APIM Classic You Must Assume Exposure and Rotate","headline_status":"exploited_in_the_wild"},{"date":"2026-11-25","file":"ti-report-2026-11-25.html","check_performed_at":"2026-11-25T11:30:00Z","entries":10,"actively_exploited":7,"kev_listed":5,"no_patch":3,"cves":14,"headline":"NEW AND THE HIGHEST-CONSEQUENCE ITEM FOR UK PUBLIC SECTOR IN THIS REPORT: Drupal Core CVE-2026-132165 Gives an Anonymous Attacker Remote Code Execution Through core/install.php - the Installer Every Drupal Site Still Ships and Which Drupal's Own Default .htaccess Does Not Block - It Has Been Exploited on Live Sites Since 19 November, and the KEV Deadline Is Thursday 27 November","headline_status":"exploited_in_the_wild"},{"date":"2026-11-26","file":"ti-report-2026-11-26.html","check_performed_at":"2026-11-26T11:30:00Z","entries":10,"actively_exploited":8,"kev_listed":5,"no_patch":4,"cves":17,"headline":"NEW LAST NIGHT AND IT INVALIDATES YESTERDAY'S PATCH: Drupal Core CVE-2026-136716 (SA-CORE-2026-019) Is a SECOND Installer Access Bypass, Already Exploited in the Wild, Rated 21/25 - Every UK Public Body That Patched to 10.6.22 / 11.3.22 / 11.4.13 Yesterday Is STILL VULNERABLE and Needs 10.6.23 / 11.3.23 / 11.4.14, and Drupal Says Any Site That Left the Installer Reachable May Already Be Compromised","headline_status":"exploited_in_the_wild"},{"date":"2026-11-27","file":"ti-report-2026-11-27.html","check_performed_at":"2026-11-27T11:30:00Z","entries":10,"actively_exploited":9,"kev_listed":5,"no_patch":4,"cves":21,"headline":"UK GOVERNMENT DEPARTMENT TAKEN OFFLINE: The Department for Work and Pensions Shut Down Universal Credit, State Pension, PIP Applications, the Pension Credit Checker and Tell Us Once From the Evening of 26 November After a 'Cyber Incident' - NCSC and the Government Cyber Coordination Centre Engaged, Payments Said To Be Unaffected, NO Vector, NO Actor, NO Data-Access Finding and NO Restoration Timeline Published","headline_status":"exploited_in_the_wild"},{"date":"2026-11-28","file":"ti-report-2026-11-28.html","check_performed_at":"2026-11-28T11:00:00Z","entries":10,"actively_exploited":7,"kev_listed":3,"no_patch":7,"cves":24,"headline":"DAY TWO OF THE UK GOVERNMENT INCIDENT, AND THE LANGUAGE HAS HARDENED: Downing Street Now Calls the DWP Compromise 'LIVE AND ONGOING' and Will NOT Rule Out a Malicious Actor, Pat McFadden Calls It a 'SERIOUS CYBER INCIDENT', the ICO Is Engaging, the NHS Healthy Start Portal Is Also Down, Claimants Will NOT Be Sanctioned for Missed Journal Entries - and The Times Reports the Outage Is Expected To Last MOST OF THE WEEKEND","headline_status":"exploited_in_the_wild"},{"date":"2026-11-29","file":"ti-report-2026-11-29.html","check_performed_at":"2026-11-29T11:00:00Z","entries":10,"actively_exploited":7,"kev_listed":3,"no_patch":6,"cves":31,"headline":"IT IS NOW CONFIRMED AS AN ATTACK, AND THE DEPARTMENT'S OWN WORD IS 'ATTEMPT': DWP Confirmed on Saturday 28 November That It Was TARGETED BY A DELIBERATE CYBER ATTACK - 'An Attempt to Gain Unauthorised Access to Our Systems' - With Universal Credit, State Pension, PIP, Pension Credit, Tell Us Once and the NHS Healthy Start Portal STILL OFFLINE on Day Four, NO RESTORATION DATE, and a NEW DISPUTE Over Whether Reported Missing Payments Are Connected","headline_status":"exploited_in_the_wild"},{"date":"2026-11-30","file":"ti-report-2026-11-30.html","check_performed_at":"2026-11-30T11:00:00Z","entries":10,"actively_exploited":6,"kev_listed":3,"no_patch":5,"cves":26,"headline":"DAY FIVE, AND THE FIRST FULL WORKING DAY WITH THE PORTALS STILL DOWN: DWP Deploys 600 EXTRA STAFF TO TELEPHONE HELPLINES as Universal Credit, State Pension and PIP Services Stay Offline More Than 72 HOURS After the Confirmed Cyber Attack - and POLICE HAVE NOW ISSUED A FORMAL SCAM WARNING NAMING THE INCIDENT AS THE LURE","headline_status":"exploited_in_the_wild"},{"date":"2026-12-01","file":"ti-report-2026-12-01.html","check_performed_at":"2026-12-01T11:00:00Z","entries":10,"actively_exploited":7,"kev_listed":2,"no_patch":5,"cves":17,"headline":"DAY SIX AND THE ATTRIBUTION HAS CHANGED SHAPE: THE PRIME MINISTER TELLS PARLIAMENT THE DWP ATTACK WAS 'AI-ENABLED', ORDERS AN URGENT INVESTIGATION, AN EXPERT-LED REVIEW OF DWP DIGITAL RESILIENCE AND A RAPID CABINET SECRETARY ASSESSMENT OF CYBER DEFENCES ACROSS EVERY GOVERNMENT DEPARTMENT - while Universal Credit, State Pension and PIP portals stay down and DWP confirms CLAIMS WILL BE BACKDATED AND NOBODY WILL BE SANCTIONED","headline_status":"exploited_in_the_wild"},{"date":"2026-12-02","file":"ti-report-2026-12-02.html","check_performed_at":"2026-12-02T11:00:00Z","entries":10,"actively_exploited":7,"kev_listed":1,"no_patch":6,"cves":6,"headline":"DAY SIX OF THE DWP OUTAGE AND THE GOVERNMENT HAS NOW PUT A DATE ON NOTHING: PUBLIC-FACING BENEFIT AND PENSION PORTALS REMAIN DOWN WITH NO RESTORATION TIMELINE, Number 10 DECLINING TO GIVE ONE, while THREE SEPARATE REVIEWS ARE NOW RUNNING - a Government CISO review of the attack, an expert-led report into DWP digital resilience, and A RAPID CABINET-SECRETARY-COMMISSIONED REVIEW OF EVERY DEPARTMENT'S CYBER DEFENCES RUN THROUGH DCMS WITH THE GOVERNMENT CYBER ADVISORY BOARD","headline_status":"exploited_in_the_wild"},{"date":"2026-12-03","file":"ti-report-2026-12-03.html","check_performed_at":"2026-12-03T11:00:00Z","entries":10,"actively_exploited":6,"kev_listed":2,"no_patch":5,"cves":8,"headline":"THE UK GOVERNMENT HAS ANNOUNCED A FIRST-OF-ITS-KIND BAN ON RANSOMWARE PAYMENTS BY PUBLIC BODIES AND CRITICAL NATIONAL INFRASTRUCTURE, PLUS MANDATORY ATTACK REPORTING FOR MEDIUM AND LARGE PRIVATE FIRMS AND GBP 90 MILLION FOR SME RESILIENCE - ANNOUNCED TODAY, 3 DECEMBER, BY SECURITY MINISTER DAN JARVIS, WITH THE FULL NATIONAL CYBER ACTION PLAN STILL TO COME LATER THIS MONTH","headline_status":"no_known_exploitation"},{"date":"2026-12-04","file":"ti-report-2026-12-04.html","check_performed_at":"2026-12-04T11:00:00Z","entries":10,"actively_exploited":6,"kev_listed":1,"no_patch":7,"cves":3,"headline":"MITEL MiCOLLAB AND MiVOICE BUSINESS SOLUTION VIRTUAL INSTANCE ARE UNDER ACTIVE EXPLOITATION WITH NO PATCH AVAILABLE (MISA-2026-0015) - AND NHS ENGLAND ISSUED ITS OWN CYBER ALERT CC-4908 ON 3 DECEMBER. THERE ARE NO CVE IDs AND NO IOCs, THE ONLY MITIGATIONS ARE SERVICE-IMPACTING, AND A SEPARATE MITEL KEV DEADLINE FALLS ON 9 DECEMBER","headline_status":"exploited_in_the_wild"},{"date":"2026-12-05","file":"ti-report-2026-12-05.html","check_performed_at":"2026-12-05T11:00:00Z","entries":10,"actively_exploited":7,"kev_listed":2,"no_patch":5,"cves":4,"headline":"AZURE API MANAGEMENT CLASSIC CVE-2026-139934 (CVSS 9.8) WAS ADDED TO CISA KEV ON 4 DECEMBER WITH A REMEDIATION DEADLINE OF MONDAY 7 DECEMBER - MICROSOFT ALREADY FIXED THE PLATFORM ON 19 NOVEMBER, SO THE REMAINING WORK IS CREDENTIAL ROTATION THAT NO SCANNER WILL EVER RAISE, AND NORWAY'S NSM TIED THE EXPLOITATION TO ATTACKS ON ENERGY COMPANIES","headline_status":"exploited_in_the_wild"},{"date":"2026-12-06","file":"ti-report-2026-12-06.html","check_performed_at":"2026-12-06T11:00:00Z","entries":10,"actively_exploited":7,"kev_listed":2,"no_patch":6,"cves":6,"headline":"AZURE API MANAGEMENT CLASSIC CVE-2026-139934 - THE CISA KEV DEADLINE IS NOW TOMORROW, MONDAY 7 DECEMBER, AND IT IS A CREDENTIAL ROTATION DEADLINE WITH NOTHING TO INSTALL. SECONDARY ANALYSIS IN THIS WINDOW PUTS MICROSOFT'S FIRST SERVICE HEALTH NOTIFICATION AT 21 NOVEMBER, WHICH MEANS THE ROTATION CLOCK HAS BEEN RUNNING FOR FIFTEEN DAYS ALREADY","headline_status":"exploited_in_the_wild"},{"date":"2026-12-07","file":"ti-report-2026-12-07.html","check_performed_at":"2026-12-07T11:00:00Z","entries":10,"actively_exploited":7,"kev_listed":3,"no_patch":7,"cves":13,"headline":"MICROSOFT EXCHANGE SERVER OWA ZERO-DAY CVE-2026-145693 (CVSS 9.3) - DISCLOSED AND CONFIRMED EXPLOITED IN THIS WINDOW, UNAUTHENTICATED, DELIVERED BY EMAIL, NO PATCH, AND EXCHANGE 2016 AND 2019 WILL NEVER GET ONE. THE ONLY DEFENCE IS A MITIGATION THAT MAY BE SILENTLY BLOCKED ON SERVERS THAT TOOK THE JULY UPDATE","headline_status":"exploited_in_the_wild"},{"date":"2026-12-08","file":"ti-report-2026-12-08.html","check_performed_at":"2026-12-08T11:00:00Z","entries":10,"actively_exploited":8,"kev_listed":2,"no_patch":7,"cves":7,"headline":"MICROSOFT EXCHANGE OWA ZERO-DAY CVE-2026-145693 - THREE MATERIAL CHANGES IN THIS WINDOW: CISA ADDED IT TO KEV ON 7 DECEMBER WITH A 10 DECEMBER DEADLINE, NHS ENGLAND ISSUED ITS FIRST UK ALERT (CC-4909) AND RATED IT ONLY 'MEDIUM', AND A CENSYS SCAN FOUND 211,794 EXPOSED OWA ENDPOINTS OF WHICH ROUGHLY 72 PER CENT RUN AN UNSUPPORTED BUILD THAT WILL NEVER BE FIXED. STILL NO PATCH. THE MITIGATION SCRIPT WAS SILENTLY UPDATED BECAUSE IT WAS SKIPPING SERVERS","headline_status":"exploited_in_the_wild"},{"date":"2026-12-09","file":"ti-report-2026-12-09.html","check_performed_at":"2026-12-09T11:00:00Z","entries":10,"actively_exploited":7,"kev_listed":2,"no_patch":8,"cves":8,"headline":"NEMESIIS - CVE-2026-142748, A CVSS 9.8 UNAUTHENTICATED REMOTE CODE EXECUTION FLAW REACHABLE WITH ONE HTTP REQUEST AGAINST A DEFAULT IIS SERVER WITH CLASSIC ASP.NET ENABLED. PATCHED 8 DECEMBER, EXPLOIT CODE IS ALREADY PUBLIC AND WATCHTOWR SAYS ITS HONEYPOTS CAPTURED IN-THE-WILD EXPLOITATION ON 9 DECEMBER. IT SHIPS THROUGH THE .NET FRAMEWORK CHANNEL, NOT THE WINDOWS CUMULATIVE UPDATE - SO 'WE DID PATCH TUESDAY' DOES NOT MEAN YOU ARE PATCHED","headline_status":"exploitation_attempts_reported_unconfirmed"},{"date":"2026-12-10","file":"ti-report-2026-12-10.html","check_performed_at":"2026-12-10T11:00:00Z","entries":10,"actively_exploited":8,"kev_listed":4,"no_patch":6,"cves":9,"headline":"NEMESIIS, CVE-2026-142748 - YESTERDAY'S 'UNCONFIRMED' IS TODAY'S MASS EXPLOITATION. THE NCSC HAS ISSUED A UK-WIDE ALERT, NHS ENGLAND HAS ISSUED CC-4911, CISA ADDED IT TO KEV ON 9 DECEMBER WITH A 12 DECEMBER DEADLINE, AND ATTACKERS ARE STEALING ASP.NET MACHINE KEYS SO THAT PATCHING ALONE NO LONGER CLOSES IT","headline_status":"exploited_in_the_wild"},{"date":"2026-12-11","file":"ti-report-2026-12-11.html","check_performed_at":"2026-12-11T11:00:00Z","entries":10,"actively_exploited":9,"kev_listed":6,"no_patch":5,"cves":8,"headline":"A THIRD IIS FLAW, AND AN EMERGENCY OUT-OF-BAND UPDATE - CVE-2026-105519 IS CRITICAL, ACTIVELY EXPLOITED, FIXED ONLY BY WINDOWS CUMULATIVE UPDATES AND NOT FIXED BY ANY NEMESIIS WORK DONE SO FAR. IF YOU THINK YOU FINISHED THE IIS ESTATE YESTERDAY, YOU DID NOT","headline_status":"exploited_in_the_wild"},{"date":"2026-12-12","file":"ti-report-2026-12-12.html","check_performed_at":"2026-12-12T10:33:00Z","entries":10,"actively_exploited":5,"kev_listed":5,"no_patch":6,"cves":8,"headline":"MICROSOFT PUBLISHES THE EXPLOITATION ANALYSIS - AN AGENTIC ATTACK FRAMEWORK CALLED ARTEX IS DRIVING THE IIS INTRUSIONS, AND THE CVE-2026-142748 EXPLOIT SEEN IN THE WILD STEALS THE EXCHANGE SERVER AUTH CERTIFICATE AND ITS PRIVATE KEY","headline_status":"exploited_in_the_wild"},{"date":"2026-12-13","file":"ti-report-2026-12-13.html","check_performed_at":"2026-12-13T10:33:00Z","entries":10,"actively_exploited":6,"kev_listed":3,"no_patch":5,"cves":15,"headline":"UK ATOMIC ENERGY AUTHORITY - THE FIRST CONFIRMED NCSC-ASSISTED INCIDENT AT A UK GOVERNMENT BODY IN THE IIS WINDOW. MICROSOFT 365 BLOCKED WHOLESALE, SOME OPERATIONS SUSPENDED, DECLARED 'CONTAINED' ON SATURDAY EVENING - AND THE CAUSE STILL UNDISCLOSED","headline_status":"exploitation_attempts_reported_unconfirmed"},{"date":"2026-12-14","file":"ti-report-2026-12-14.html","check_performed_at":"2026-12-14T10:33:00Z","entries":10,"actively_exploited":4,"kev_listed":4,"no_patch":5,"cves":15,"headline":"UK ATOMIC ENERGY AUTHORITY - DAY FIVE WITH MICROSOFT 365 STILL BLOCKED. 'CONTAINED' WAS SAID ON SATURDAY, THE STAFF MEMO SAYS DISRUPTION RUNS INTO THIS WEEK, AND AFTER FIVE DAYS THERE IS STILL NO STATEMENT ON DATA","headline_status":"exploitation_attempts_reported_unconfirmed"},{"date":"2026-12-15","file":"ti-report-2026-12-15.html","check_performed_at":"2026-12-15T10:33:00Z","entries":10,"actively_exploited":4,"kev_listed":3,"no_patch":7,"cves":16,"headline":"UK GOVERNMENT ATTRIBUTES A JUNE INTRUSION INTO THE UK ENERGY SECTOR TO RUSSIA'S FSB CENTRE 16 AND SANCTIONS THE UNIT - THE FIRST OFFENSIVE RUSSIAN STATE ATTACK OF ITS KIND ACKNOWLEDGED AGAINST UK ENERGY, AND NO MALWARE, ENTRY POINT OR VICTIM HAS BEEN PUBLISHED","headline_status":"exploited_in_the_wild"},{"date":"2026-12-16","file":"ti-report-2026-12-16.html","check_performed_at":"2026-12-16T10:33:00Z","entries":10,"actively_exploited":9,"kev_listed":4,"no_patch":6,"cves":6,"headline":"DWP TELL US ONCE REACHES ITS OWN RESTORATION TARGET TODAY ON DAY TWENTY-ONE - 16 DECEMBER WAS THE DATE THE DEPARTMENT NAMED, IT WAS NEVER CONFIRMED, AND AS OF THIS RUN THE BEREAVEMENT SERVICE IS STILL DOWN","headline_status":"exploited_in_the_wild"},{"date":"2026-12-17","file":"ti-report-2026-12-17.html","check_performed_at":"2026-12-17T10:33:00Z","entries":10,"actively_exploited":9,"kev_listed":3,"no_patch":6,"cves":9,"headline":"DWP TELL US ONCE IS NOW PAST ITS OWN RESTORATION TARGET - THE DEPARTMENT NAMED WEDNESDAY 16 DECEMBER, THAT DAY HAS BEEN AND GONE, AND ON DAY TWENTY-TWO NO OPEN SOURCE REVIEWED CONFIRMS THE BEREAVEMENT SERVICE IS BACK","headline_status":"exploited_in_the_wild"},{"date":"2026-12-18","file":"ti-report-2026-12-18.html","check_performed_at":"2026-12-18T10:33:00Z","entries":10,"actively_exploited":8,"kev_listed":5,"no_patch":5,"cves":5,"headline":"THREE CAMBRIDGESHIRE COUNCILS ARE STILL RESTORING SERVICES AFTER PULLING THEIR SHARED DATA CENTRE OFF THE INTERNET ON NATIONAL NCSC ADVICE - PLANNING, HOUSING, COUNCIL TAX AND BENEFITS WENT DOWN BECAUSE OF A MICROSOFT FLAW, AND THE COUNCILS SAY NO DATA WAS BREACHED","headline_status":"exploited_in_the_wild"},{"date":"2026-12-19","file":"ti-report-2026-12-19.html","check_performed_at":"2026-12-19T10:33:00Z","entries":10,"actively_exploited":7,"kev_listed":6,"no_patch":4,"cves":10,"headline":"OFGEM - THE ENERGY REGULATOR - HAS HAD THE CENTRAL FEED-IN TARIFF REGISTER OFF THE AIR SINCE 10 DECEMBER AND HAS TAKEN IT DOWN INDEFINITELY AFTER ATTEMPTS TO EXPLOIT A MICROSOFT FLAW: EXPORT PAYMENTS, OWNERSHIP TRANSFERS AND ACCOUNT UPDATES ARE ALL HELD UP","headline_status":"exploitation_attempts_reported_unconfirmed"},{"date":"2026-12-20","file":"ti-report-2026-12-20.html","check_performed_at":"2026-12-20T10:33:00Z","entries":10,"actively_exploited":5,"kev_listed":7,"no_patch":3,"cves":13,"headline":"HMRC REPRIMANDED BY THE ICO OVER 8.5 MILLION CONTACT RECORDS TAKEN THROUGH AN ORACLE WEBLOGIC FLAW PATCHED IN 2017 - AND THE 8.5 MILLION PEOPLE WILL NOT BE TOLD","headline_status":"exploited_in_the_wild"},{"date":"2026-12-21","file":"ti-report-2026-12-21.html","check_performed_at":"2026-12-21T10:33:00Z","entries":10,"actively_exploited":5,"kev_listed":5,"no_patch":2,"cves":16,"headline":"OFGEM DAY TWELVE: THE REGISTER BEHIND 850,000 SOLAR HOUSEHOLDS IS STILL OFF THE AIR, METER READINGS AND EXPORT PAYMENTS CANNOT BE PROCESSED, AND THE REGULATOR WILL ONLY SAY RESTORATION 'COULD TAKE SOME TIME'","headline_status":"exploitation_attempts_reported_unconfirmed"},{"date":"2026-12-22","file":"ti-report-2026-12-22.html","check_performed_at":"2026-12-22T10:33:00Z","entries":10,"actively_exploited":6,"kev_listed":5,"no_patch":1,"cves":14,"headline":"Ofgem day thirteen: the Renewable Heat Incentive portal was hit too, and the regulator has now signalled disruption could run into the new year","headline_status":"exploitation_attempts_reported_unconfirmed"},{"date":"2026-12-23","file":"ti-report-2026-12-23.html","check_performed_at":"2026-12-23T10:33:00Z","entries":10,"actively_exploited":5,"kev_listed":4,"no_patch":1,"cves":14,"headline":"Ofgem day fourteen: the insulation subsidy service is back but the Feed-in Tariff Register is still dark, and Ofgem now states there was no loss of data","headline_status":"exploitation_attempts_reported_unconfirmed"},{"date":"2026-12-24","file":"ti-report-2026-12-24.html","check_performed_at":"2026-12-24T10:33:00Z","entries":10,"actively_exploited":6,"kev_listed":3,"no_patch":3,"cves":11,"headline":"Ivanti Cloud ITSM breached and pulled offline: every secret UK customers stored in it is compromised, and Storm-3429 is already inside Microsoft 365 tenants with them","headline_status":"exploited_in_the_wild"},{"date":"2026-12-25","file":"ti-report-2026-12-25.html","check_performed_at":"2026-12-25T10:33:00Z","entries":10,"actively_exploited":7,"kev_listed":3,"no_patch":7,"cves":17,"headline":"Ivanti Cloud ITSM, day five: still suspended on Christmas Day, a core infrastructure rebuild is reported, and every credential UK customers stored in it is still live unless rotated","headline_status":"exploited_in_the_wild"},{"date":"2026-12-26","file":"ti-report-2026-12-26.html","check_performed_at":"2026-12-26T10:33:00Z","entries":10,"actively_exploited":7,"kev_listed":4,"no_patch":6,"cves":17,"headline":"NEW: Camden Council warns residents on Christmas Day that personal data in online council accounts may have been accessed","headline_status":"exploitation_attempts_reported_unconfirmed"},{"date":"2026-12-27","file":"ti-report-2026-12-27.html","check_performed_at":"2026-12-27T10:33:00Z","entries":10,"actively_exploited":6,"kev_listed":3,"no_patch":7,"cves":14,"headline":"NEW: PaperCut confirms targeted exploitation of unpatched NG/MF zero-days - fixes not due until 23:00 UTC on 28 December","headline_status":"exploited_in_the_wild"},{"date":"2026-12-28","file":"ti-report-2026-12-28.html","check_performed_at":"2026-12-28T10:33:00Z","entries":10,"actively_exploited":5,"kev_listed":2,"no_patch":7,"cves":14,"headline":"PaperCut NG/MF zero-days still unpatched and under active exploitation - fixes 26.0.8 and 25.0.15 land at 23:00 UTC tonight","headline_status":"exploited_in_the_wild"},{"date":"2026-12-29","file":"ti-report-2026-12-29.html","check_performed_at":"2026-12-29T10:33:00Z","entries":10,"actively_exploited":6,"kev_listed":4,"no_patch":4,"cves":11,"headline":"NEW: HaloPSA 'Halo2Shell' zero-day confirmed exploited - unauthenticated SYSTEM access to self-hosted servers, no CVE assigned","headline_status":"exploited_in_the_wild"},{"date":"2026-12-30","file":"ti-report-2026-12-30.html","check_performed_at":"2026-12-30T10:33:00Z","entries":10,"actively_exploited":4,"kev_listed":3,"no_patch":5,"cves":9,"headline":"NEW KEV: Nu.Validator CVE-2026-161211 - unauthenticated 9.8 code injection already used to breach W3C, remediation due 1 January","headline_status":"exploited_in_the_wild"},{"date":"2026-12-31","file":"ti-report-2026-12-31.html","check_performed_at":"2026-12-31T10:33:00Z","entries":10,"actively_exploited":6,"kev_listed":5,"no_patch":4,"cves":17,"headline":"Camden Council quantifies the breach for the first time: 150+ residents' bank account details exposed, incident dated 23 December, NCSC supporting","headline_status":"exploitation_attempts_reported_unconfirmed"}]}</script>
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- labels ---------- */
+  var STATUS = {
+    exploited_in_the_wild:                     {short:"Exploited",        full:"Exploited in the wild",                  cls:"st-exploited", seg:"s-exploited"},
+    exploitation_attempts_reported_unconfirmed:{short:"Attempts seen",    full:"Exploitation attempts reported (unconfirmed)", cls:"st-attempts", seg:"s-attempts"},
+    public_poc_available:                      {short:"Public PoC",       full:"Public PoC available",                   cls:"st-attempts", seg:"s-attempts"},
+    no_known_exploitation:                     {short:"No known exploit", full:"No known exploitation",                   cls:"st-none",      seg:"s-none"}
+  };
+  var PATCH = {yes:null, partial:{t:"Partial patch",cls:"partial"}, no:{t:"No patch",cls:"nopatch"}};
+  var PLATFORM = {sentinel:"Sentinel", defender_xdr:"Defender XDR"};
+  var CATEGORY = {vulnerability:"Vulnerability", vulnerability_bundle:"Vulnerability bundle",
+                  threat_actor_campaign:"Threat actor campaign", incident:"Incident"};
+
+  /* ---------- dom helpers (textContent only - no HTML injection) ---------- */
+  function el(tag, cls, text){
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null && text !== "") n.textContent = String(text);
+    return n;
+  }
+  function kv(dl, key, val, accent){
+    var d = el("div"), dt = el("dt", null, key), dd = el("dd");
+    if (accent){ var b = el("b", null, val); dd.appendChild(b); } else { dd.textContent = val; }
+    d.appendChild(dt); d.appendChild(dd); dl.appendChild(d); return d;
+  }
+  function sec(title){
+    var s = el("section","sec"); s.appendChild(el("h3", null, title)); return s;
+  }
+  function fmtDate(iso){
+    if (!iso) return "—";
+    var d = new Date(iso);
+    if (isNaN(d)) return String(iso);
+    var day = String(d.getUTCDate()).padStart(2,"0");
+    var mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()];
+    var out = day + " " + mon + " " + d.getUTCFullYear();
+    if (String(iso).indexOf("T") > -1){
+      out += " " + String(d.getUTCHours()).padStart(2,"0") + ":" + String(d.getUTCMinutes()).padStart(2,"0") + "Z";
+    }
+    return out;
+  }
+  function label(s){
+    if (!s) return "—";
+    return String(s).replace(/_/g," ").replace(/^./, function(c){return c.toUpperCase();});
+  }
+
+  /* ---------- minimal KQL highlighter (safe: builds text nodes only) ---------- */
+  var KQL_KW = ("let|where|project|summarize|extend|sort|order|by|join|union|take|limit|distinct|"
+    + "count|dcount|countif|sum|make_set|make_list|min|max|any|avg|bin|ago|now|datetime|dynamic|"
+    + "todouble|tostring|toint|tolong|strcat|strlen|extract|extract_all|parse_json|coalesce|"
+    + "set_intersection|isnotempty|isempty|has|has_any|has_all|has_cs|contains|startswith|"
+    + "endswith|in|and|or|not|asc|desc|on|datetime_part|dayofweek|column_ifexists|"
+    + "ipv4_is_in_any_range|iff|case|print|top").split("|");
+  var KQL_RE = new RegExp("(//[^\\n]*)|(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')|\\b("
+    + KQL_KW.join("|") + ")\\b", "g");
+  function highlight(code){
+    var frag = document.createDocumentFragment(), last = 0, m;
+    KQL_RE.lastIndex = 0;
+    while ((m = KQL_RE.exec(code)) !== null){
+      if (m.index > last) frag.appendChild(document.createTextNode(code.slice(last, m.index)));
+      var span = el("span", m[1] ? "c" : (m[2] ? "s" : "k"), m[0]);
+      frag.appendChild(span);
+      last = m.index + m[0].length;
+    }
+    if (last < code.length) frag.appendChild(document.createTextNode(code.slice(last)));
+    return frag;
+  }
+
+  function copyBtn(getText, labelText){
+    var b = el("button","copy", labelText || "Copy");
+    b.type = "button";
+    b.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var txt = getText();
+      function done(){
+        var old = b.textContent;
+        b.textContent = "Copied"; b.classList.add("ok");
+        setTimeout(function(){ b.textContent = old; b.classList.remove("ok"); }, 1400);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(txt).then(done, function(){ fallback(txt, done); });
+      } else { fallback(txt, done); }
+    });
+    return b;
+  }
+  function fallback(txt, done){
+    var ta = el("textarea"); ta.value = txt;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch(e){ /* clipboard unavailable */ }
+    document.body.removeChild(ta);
+  }
+
+  /* ---------- state ---------- */
+  var DATA = null, FILTER = {q:"", status:"all", kev:false, nopatch:false}, ALL_OPEN = false;
+
+  /* ---------- render: masthead / tiles / posture ---------- */
+  function renderHead(){
+    var r = DATA.report || {}, w = r.coverage_window || {};
+    document.getElementById("feed-name").textContent = DATA.feed_name || "Threat Intelligence Brief";
+    document.getElementById("feed-sub").textContent =
+      (DATA.feed_id ? DATA.feed_id : "") + (DATA.schema_version ? "  ·  schema v" + DATA.schema_version : "");
+    document.title = (DATA.feed_name || "Threat Intelligence Brief") + " — " + (r.check_performed_at_local || "");
+
+    var dl = document.getElementById("stamp"); dl.textContent = "";
+    kv(dl, "Check performed", fmtDate(r.check_performed_at), true);
+    kv(dl, "Coverage window", fmtDate(w.start) + " → " + fmtDate(w.end));
+    if (w.duration_hours) kv(dl, "Window", w.duration_hours + " hours");
+    if (r.next_check_due) kv(dl, "Next check due", fmtDate(r.next_check_due));
+
+    var fm = [];
+    if (r.generated_by) fm.push("Generated by " + r.generated_by);
+    if (DATA.collection_metadata && DATA.collection_metadata.collection_method)
+      fm.push(DATA.collection_metadata.collection_method);
+    document.getElementById("foot-meta").textContent = fm.join("  ·  ");
+
+    var slot = document.getElementById("alert-slot"); slot.textContent = "";
+    var st = DATA.summary_statistics || {};
+    if (st.highest_priority_action){
+      var a = el("div","alert");
+      var svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      svg.setAttribute("width","17"); svg.setAttribute("height","17");
+      svg.setAttribute("viewBox","0 0 16 16"); svg.setAttribute("fill","none");
+      svg.setAttribute("aria-hidden","true");
+      var p1 = document.createElementNS("http://www.w3.org/2000/svg","path");
+      p1.setAttribute("d","M8 1.6 15 14H1L8 1.6Z");
+      p1.setAttribute("stroke","#FF5A1F"); p1.setAttribute("stroke-width","1.5");
+      p1.setAttribute("stroke-linejoin","round");
+      var p2 = document.createElementNS("http://www.w3.org/2000/svg","path");
+      p2.setAttribute("d","M8 6v3.2"); p2.setAttribute("stroke","#FF5A1F");
+      p2.setAttribute("stroke-width","1.7"); p2.setAttribute("stroke-linecap","round");
+      var c = document.createElementNS("http://www.w3.org/2000/svg","circle");
+      c.setAttribute("cx","8"); c.setAttribute("cy","11.6"); c.setAttribute("r",".95");
+      c.setAttribute("fill","#FF5A1F");
+      svg.appendChild(p1); svg.appendChild(p2); svg.appendChild(c);
+      var box = el("div");
+      box.appendChild(el("p","lbl","Highest priority action"));
+      box.appendChild(el("p", null, st.highest_priority_action));
+      if (st.kev_deadlines_passed_or_due && st.kev_deadlines_passed_or_due.length){
+        var d = el("p", null, "KEV deadlines in scope: " + st.kev_deadlines_passed_or_due.join(", "));
+        d.style.marginTop = "7px"; d.style.fontSize = "13px"; d.style.color = "var(--muted)";
+        d.style.fontFamily = "var(--mono)";
+        box.appendChild(d);
+      }
+      a.appendChild(svg); a.appendChild(box); slot.appendChild(a);
+    }
+  }
+
+  function renderTiles(){
+    var st = DATA.summary_statistics || {}, v = DATA.vulnerabilities || [];
+    var defs = [
+      ["Entries", st.total_entries != null ? st.total_entries : v.length, ""],
+      ["Actively exploited", st.actively_exploited, "hot"],
+      ["KEV listed", st.kev_listed, "warn"],
+      ["No patch", st.no_patch_available, "hot"],
+      ["Partial patch", st.partial_patch_available, "warn"],
+      ["CVEs tracked", st.total_cves_referenced, ""],
+      ["KQL queries", st.total_kql_queries, ""],
+      ["IOCs", st.total_iocs, ""]
+    ];
+    var box = document.getElementById("tiles"); box.textContent = "";
+    defs.forEach(function(d){
+      if (d[1] === undefined || d[1] === null) return;
+      var t = el("div","tile" + (d[2] ? " " + d[2] : ""));
+      t.appendChild(el("span","n", d[1]));
+      t.appendChild(el("span","k", d[0]));
+      box.appendChild(t);
+    });
+  }
+
+  function renderPosture(){
+    var v = DATA.vulnerabilities || [];
+    var order = ["exploited_in_the_wild","exploitation_attempts_reported_unconfirmed",
+                 "public_poc_available","no_known_exploitation"];
+    var counts = {};
+    v.forEach(function(e){ counts[e.exploitation_status] = (counts[e.exploitation_status]||0) + 1; });
+    var present = order.filter(function(k){ return counts[k]; });
+    var box = document.getElementById("posture"); box.textContent = "";
+    if (!present.length || !v.length){ box.hidden = true; return; }
+    box.hidden = false;
+    box.appendChild(el("h2", null, "Exploitation posture across " + v.length + " entries"));
+    var bar = el("div","pbar");
+    present.forEach(function(k){
+      var s = el("div","pseg " + STATUS[k].seg);
+      s.style.flex = counts[k];
+      s.setAttribute("title", STATUS[k].full + ": " + counts[k]);
+      bar.appendChild(s);
+    });
+    box.appendChild(bar);
+    var lg = el("div","plegend");
+    present.forEach(function(k){
+      var s = el("span");
+      s.appendChild(el("i","swatch " + STATUS[k].seg));
+      s.appendChild(el("b", null, counts[k]));
+      s.appendChild(document.createTextNode(STATUS[k].full));
+      lg.appendChild(s);
+    });
+    box.appendChild(lg);
+  }
+
+  /* ---------- render: one entry ---------- */
+  function renderEntry(e){
+    var li = el("li","card");
+    li.setAttribute("data-status", e.exploitation_status || "");
+
+    /* header (button for keyboard access) */
+    var head = el("button","chead");
+    head.type = "button";
+    head.setAttribute("aria-expanded","false");
+    head.appendChild(el("div","rank", e.rank != null ? e.rank : "·"));
+
+    var body = el("div","cbody");
+    body.appendChild(el("h2","ctitle", e.title || "Untitled"));
+
+    var meta = el("div","meta");
+    var S = STATUS[e.exploitation_status];
+    if (S) meta.appendChild(el("span","pill " + S.cls, S.short));
+    if (e.kev_listed) meta.appendChild(el("span","pill kev",
+      "KEV" + (e.kev_due_date ? " · due " + e.kev_due_date : "")));
+    var P = PATCH[e.patch_available];
+    if (P) meta.appendChild(el("span","pill " + P.cls, P.t));
+    if (e.severity) meta.appendChild(el("span","pill plain",
+      label(e.severity) + (e.cvss_v3 != null ? " · CVSS " + e.cvss_v3 : "")));
+    if (e.vendor) meta.appendChild(el("span","pill plain", e.vendor));
+    (e.cve_ids || []).slice(0,4).forEach(function(c){ meta.appendChild(el("span","cve", c)); });
+    if ((e.cve_ids || []).length > 4)
+      meta.appendChild(el("span","cve more", "+" + (e.cve_ids.length - 4) + " more"));
+    body.appendChild(meta);
+    if (e.summary) body.appendChild(el("p","teaser", e.summary));
+    head.appendChild(body);
+
+    var caret = document.createElementNS("http://www.w3.org/2000/svg","svg");
+    caret.setAttribute("class","caret"); caret.setAttribute("width","11");
+    caret.setAttribute("height","11"); caret.setAttribute("viewBox","0 0 12 12");
+    caret.setAttribute("fill","none"); caret.setAttribute("aria-hidden","true");
+    var cp = document.createElementNS("http://www.w3.org/2000/svg","path");
+    cp.setAttribute("d","m3 1 5 5-5 5"); cp.setAttribute("stroke","currentColor");
+    cp.setAttribute("stroke-width","1.8"); cp.setAttribute("stroke-linecap","round");
+    cp.setAttribute("stroke-linejoin","round");
+    caret.appendChild(cp); head.appendChild(caret);
+    li.appendChild(head);
+
+    /* detail */
+    var det = el("div","detail");
+
+    var facts = sec("At a glance");
+    var fl = el("dl","facts");
+    if (e.id) kv(fl, "Entry ID", e.id);
+    if (e.category) kv(fl, "Category", CATEGORY[e.category] || label(e.category));
+    if (S) kv(fl, "Exploitation", S.full);
+    kv(fl, "Patch available", label(e.patch_available));
+    if (e.first_reported) kv(fl, "First reported", e.first_reported);
+    if (e.last_updated) kv(fl, "Last updated", e.last_updated);
+    if (e.confidence) kv(fl, "Entry confidence", label(e.confidence));
+    if (e.kev_due_date) kv(fl, "KEV due date", e.kev_due_date);
+    facts.appendChild(fl);
+    det.appendChild(facts);
+
+    if (e.summary){
+      var s1 = sec("Analyst summary");
+      s1.appendChild(el("p","prose", e.summary));
+      det.appendChild(s1);
+    }
+    if ((e.affected_products || []).length){
+      var s2 = sec("Affected products");
+      var u2 = el("ul","list");
+      e.affected_products.forEach(function(p){ u2.appendChild(el("li", null, p)); });
+      s2.appendChild(u2); det.appendChild(s2);
+    }
+    if ((e.recommended_actions || []).length){
+      var s3 = sec("Recommended actions");
+      var u3 = el("ul","list num");
+      e.recommended_actions.forEach(function(a){ u3.appendChild(el("li", null, a)); });
+      s3.appendChild(u3); det.appendChild(s3);
+    }
+
+    /* KQL */
+    if ((e.kql || []).length){
+      var s4 = sec("Detection — KQL for Sentinel / Defender XDR (" + e.kql.length + ")");
+      e.kql.forEach(function(q){
+        var box = el("div","kql"), h = el("div","kql-head");
+        var kn = el("div","kn");
+        kn.appendChild(el("h4", null, q.name || "Query"));
+        if (q.description) kn.appendChild(el("p", null, q.description));
+        h.appendChild(kn);
+        var plat = el("span","plat",
+          (PLATFORM[q.platform] || q.platform || "") + (q.table ? " · " + q.table : ""));
+        h.appendChild(plat);
+        h.appendChild(copyBtn(function(){ return q.query || ""; }, "Copy KQL"));
+        box.appendChild(h);
+        var pre = el("pre"), code = el("code");
+        code.appendChild(highlight(q.query || ""));
+        pre.appendChild(code); box.appendChild(pre);
+        s4.appendChild(box);
+      });
+      det.appendChild(s4);
+    }
+
+    /* IOCs */
+    var iocs = e.iocs || [];
+    if (iocs.length){
+      var real = iocs.filter(function(i){ return i.type !== "note"; });
+      var notes = iocs.filter(function(i){ return i.type === "note"; });
+      var s5 = sec("Indicators of compromise (" + real.length + ")");
+      if (real.length){
+        s5.querySelector("h3").appendChild(copyBtn(function(){
+          return real.map(function(i){ return i.value; }).join("\n");
+        }, "Copy values"));
+      }
+      notes.forEach(function(n){
+        var np = el("p","note-row", "⚠ " + n.context);
+        np.style.margin = "0 0 13px"; s5.appendChild(np);
+      });
+      if (real.length){
+        var wrap = el("div","tbl-wrap"), tb = el("table");
+        var thead = el("thead"), tr = el("tr");
+        ["Type","Value","Confidence","Context","Source"].forEach(function(h2){
+          tr.appendChild(el("th", null, h2));
+        });
+        thead.appendChild(tr); tb.appendChild(thead);
+        var tbody = el("tbody");
+        real.forEach(function(i){
+          var r = el("tr");
+          r.appendChild(el("td","t", i.type));
+          r.appendChild(el("td","v", i.value));
+          var cd = el("td");
+          cd.appendChild(el("span","cf " + (i.confidence || "low"), i.confidence || "—"));
+          r.appendChild(cd);
+          r.appendChild(el("td","ctx", i.context || "—"));
+          r.appendChild(el("td","src", i.source || "—"));
+          tbody.appendChild(r);
+        });
+        tb.appendChild(tbody); wrap.appendChild(tb); s5.appendChild(wrap);
+      }
+      det.appendChild(s5);
+    }
+
+    if ((e.references || []).length){
+      var s6 = sec("References");
+      var u6 = el("ul","refs");
+      e.references.forEach(function(r){
+        var li6 = el("li"), a = el("a", null, r);
+        a.href = r; a.target = "_blank"; a.rel = "noopener noreferrer";
+        li6.appendChild(a); u6.appendChild(li6);
+      });
+      s6.appendChild(u6); det.appendChild(s6);
+    }
+
+    li.appendChild(det);
+
+    head.addEventListener("click", function(){
+      var open = li.classList.toggle("is-open");
+      head.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    return li;
+  }
+
+  /* ---------- filtering ---------- */
+  function haystack(e){
+    var parts = [e.title, e.summary, e.vendor, e.id, e.category, e.severity, e.exploitation_status];
+    parts = parts.concat(e.cve_ids || [], e.affected_products || [], e.recommended_actions || []);
+    (e.iocs || []).forEach(function(i){ parts.push(i.value, i.type, i.context); });
+    (e.kql || []).forEach(function(q){ parts.push(q.name, q.table, q.description); });
+    return parts.filter(Boolean).join(" ").toLowerCase();
+  }
+
+  function apply(){
+    var v = DATA.vulnerabilities || [];
+    var q = FILTER.q.trim().toLowerCase();
+    var shown = 0;
+    var list = document.getElementById("entries");
+    Array.prototype.forEach.call(list.children, function(li, idx){
+      var e = v[idx], ok = true;
+      if (FILTER.status !== "all" && e.exploitation_status !== FILTER.status) ok = false;
+      if (ok && FILTER.kev && !e.kev_listed) ok = false;
+      if (ok && FILTER.nopatch && e.patch_available === "yes") ok = false;
+      if (ok && q && li._hay.indexOf(q) === -1) ok = false;
+      li.hidden = !ok;
+      if (ok) shown++;
+    });
+    document.getElementById("count").textContent = shown + " of " + v.length + " shown";
+    document.getElementById("empty").hidden = shown !== 0;
+  }
+
+  function renderChips(){
+    var v = DATA.vulnerabilities || [];
+    var order = ["exploited_in_the_wild","exploitation_attempts_reported_unconfirmed",
+                 "public_poc_available","no_known_exploitation"];
+    var counts = {};
+    v.forEach(function(e){ counts[e.exploitation_status] = (counts[e.exploitation_status]||0)+1; });
+    var box = document.getElementById("status-chips"); box.textContent = "";
+    var defs = [["all","All",v.length]];
+    order.forEach(function(k){ if (counts[k]) defs.push([k, STATUS[k].short, counts[k]]); });
+    defs.forEach(function(d){
+      var b = el("button","chip", d[1] + " (" + d[2] + ")");
+      b.type = "button";
+      b.setAttribute("aria-pressed", FILTER.status === d[0] ? "true" : "false");
+      b.addEventListener("click", function(){
+        FILTER.status = d[0];
+        Array.prototype.forEach.call(box.children, function(c){ c.setAttribute("aria-pressed","false"); });
+        b.setAttribute("aria-pressed","true");
+        apply();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  /* ---------- provenance ---------- */
+  function renderProv(){
+    var cm = DATA.collection_metadata || {};
+    var box = document.getElementById("prov-body"); box.textContent = "";
+    if (cm.collection_method){
+      box.appendChild(el("h4", null, "Collection method"));
+      box.appendChild(el("p","prose", cm.collection_method));
+    }
+    if ((cm.limitations || []).length){
+      box.appendChild(el("h4", null, "Limitations"));
+      var u = el("ul","list");
+      cm.limitations.forEach(function(l){ u.appendChild(el("li", null, l)); });
+      box.appendChild(u);
+    }
+    if (cm.confidence_legend){
+      box.appendChild(el("h4", null, "Confidence legend"));
+      var dl = el("dl");
+      Object.keys(cm.confidence_legend).forEach(function(k){
+        dl.appendChild(el("dt", null, k));
+        dl.appendChild(el("dd", null, cm.confidence_legend[k]));
+      });
+      box.appendChild(dl);
+    }
+    var w = (DATA.report || {}).coverage_window || {};
+    if (w.note){
+      box.appendChild(el("h4", null, "Coverage window note"));
+      box.appendChild(el("p","prose", w.note));
+    }
+    if ((cm.ioc_types_present || []).length){
+      box.appendChild(el("h4", null, "IOC types present"));
+      box.appendChild(el("p","prose", cm.ioc_types_present.join(", ")));
+    }
+  }
+
+  /* ---------- report archive timeline ---------- */
+  var TL_SHOWN = 10;
+
+  function shortDate(iso){
+    var p = String(iso).split("-");
+    if (p.length !== 3) return String(iso);
+    var mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+p[1]-1];
+    return (+p[2]) + " " + mon;
+  }
+  function longDate(iso){
+    var p = String(iso).split("-");
+    return p.length === 3 ? shortDate(iso) + " " + p[0] : String(iso);
+  }
+  /* A dated report sits in reports/; the stable copy sits at the repo root.
+     Work out which, so archive links resolve from either location. */
+  function archivePrefix(){
+    return location.pathname.indexOf("/reports/") > -1 ? "" : "reports/";
+  }
+
+  function renderTimeline(index){
+    var box = document.getElementById("timeline");
+    box.textContent = "";
+    var reports = (index && index.reports) || [];
+    if (!reports.length){ box.hidden = true; return; }
+    box.hidden = false;
+
+    var current = index.generated_for;
+    var prefix  = archivePrefix();
+    var peak    = Math.max.apply(null, reports.map(function(r){ return r.actively_exploited || 0; }));
+    if (!peak) peak = 1;
+
+    /* header */
+    var head = el("div","tl-head");
+    head.appendChild(el("h2", null, "Report archive"));
+    var meta = el("span","tl-meta");
+    meta.appendChild(el("b", null, reports.length));
+    meta.appendChild(document.createTextNode(
+      " reports · " + longDate(reports[0].date) +
+      " – " + longDate(reports[reports.length-1].date)));
+    head.appendChild(meta);
+    /* A dated report's index stops at its own date, so it can never name a
+       later report. The stable root copy is always the newest, so offer that
+       as the way forward. Omitted at the root, where it is the current page. */
+    if (!prefix){
+      var latest = el("a","tl-latest","Latest report \u2192");
+      latest.href = "../ti-report.html";
+      head.appendChild(latest);
+    }
+    box.appendChild(head);
+
+    /* bars - one series (actively exploited per report), so no legend box;
+       the caption names it. Hover and keyboard focus both open the tooltip. */
+    var chart = el("div","tl-chart");
+    var bars  = el("div","tl-bars");
+    var tip   = el("div","tl-tip"); tip.hidden = true;
+
+    reports.forEach(function(r){
+      var b = el("button","tl-bar" + (r.date === current ? " is-current" : ""));
+      b.type = "button";
+      b.setAttribute("aria-label",
+        longDate(r.date) + ": " + (r.actively_exploited||0) + " actively exploited of " +
+        r.entries + " entries");
+      var fill = el("span","tl-fill");
+      fill.style.height = Math.max(4, Math.round((r.actively_exploited||0) / peak * 100)) + "%";
+      b.appendChild(fill);
+
+      function show(){
+        tip.textContent = "";
+        tip.appendChild(el("p","t-d", longDate(r.date) + (r.date === current ? "  (this report)" : "")));
+        if (r.headline) tip.appendChild(el("p","t-h", r.headline));
+        tip.appendChild(el("p","t-c",
+          r.entries + " entries · " + (r.actively_exploited||0) + " exploited · " +
+          (r.kev_listed||0) + " KEV · " + (r.cves||0) + " CVEs"));
+        tip.hidden = false;
+        /* clamp the tooltip inside the chart */
+        var left = b.offsetLeft + b.offsetWidth/2 - bars.scrollLeft;
+        var w = tip.offsetWidth || 200;
+        var maxLeft = chart.clientWidth - w;
+        tip.style.left = Math.max(0, Math.min(left - w/2, maxLeft < 0 ? 0 : maxLeft)) + "px";
+      }
+      function hide(){ tip.hidden = true; }
+      b.addEventListener("mouseenter", show);
+      b.addEventListener("focus", show);
+      b.addEventListener("mouseleave", hide);
+      b.addEventListener("blur", hide);
+      b.addEventListener("click", function(){ location.href = prefix + r.file; });
+      bars.appendChild(b);
+    });
+
+    chart.appendChild(tip);
+    chart.appendChild(bars);
+    var axis = el("div","tl-axis");
+    axis.appendChild(el("span", null, shortDate(reports[0].date)));
+    axis.appendChild(el("span", null, "actively exploited per report · peak " + peak));
+    axis.appendChild(el("span", null, shortDate(reports[reports.length-1].date)));
+    chart.appendChild(axis);
+    box.appendChild(chart);
+
+    /* newest-first list - this doubles as the chart's table view */
+    var list = el("ol","tl-list");
+    var ordered = reports.slice().reverse();
+    ordered.forEach(function(r, i){
+      var li = el("li");
+      if (i >= TL_SHOWN) li.hidden = true;
+      var a = el("a","tl-row" + (r.date === current ? " is-current" : ""));
+      a.href = prefix + r.file;
+      a.appendChild(el("span","tl-d", shortDate(r.date)));
+      a.appendChild(el("span","tl-h", r.headline || "—"));
+      if (r.date === current) a.appendChild(el("span","tl-now","viewing"));
+      a.appendChild(el("span","tl-c",
+        r.entries + "e · " + (r.actively_exploited||0) + "x · " + (r.kev_listed||0) + "k"));
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+    box.appendChild(list);
+
+    if (ordered.length > TL_SHOWN){
+      var more = el("button","btn tl-more", "Show all " + ordered.length + " reports");
+      more.type = "button";
+      var open = false;
+      more.addEventListener("click", function(){
+        open = !open;
+        Array.prototype.forEach.call(list.children, function(li, i){
+          li.hidden = open ? false : i >= TL_SHOWN;
+        });
+        more.textContent = open ? "Show recent only" : "Show all " + ordered.length + " reports";
+      });
+      box.appendChild(more);
+    }
+  }
+
+  /* ---------- boot ---------- */
+  function render(data){
+    DATA = data;
+    renderHead(); renderTiles(); renderPosture(); renderChips(); renderProv();
+    var list = document.getElementById("entries"); list.textContent = "";
+    (DATA.vulnerabilities || []).forEach(function(e){
+      var li = renderEntry(e);
+      li._hay = haystack(e);
+      list.appendChild(li);
+    });
+    ALL_OPEN = false;
+    document.getElementById("toggle-all").textContent = "Expand all";
+    apply();
+  }
+
+  document.getElementById("q").addEventListener("input", function(ev){
+    FILTER.q = ev.target.value; apply();
+  });
+  ["f-kev","f-nopatch"].forEach(function(id){
+    document.getElementById(id).addEventListener("click", function(){
+      var b = document.getElementById(id);
+      var on = b.getAttribute("aria-pressed") !== "true";
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      FILTER[id === "f-kev" ? "kev" : "nopatch"] = on;
+      apply();
+    });
+  });
+  document.getElementById("toggle-all").addEventListener("click", function(){
+    ALL_OPEN = !ALL_OPEN;
+    var list = document.getElementById("entries");
+    Array.prototype.forEach.call(list.children, function(li){
+      li.classList.toggle("is-open", ALL_OPEN);
+      var h = li.querySelector(".chead");
+      if (h) h.setAttribute("aria-expanded", ALL_OPEN ? "true" : "false");
+    });
+    this.textContent = ALL_OPEN ? "Collapse all" : "Expand all";
+  });
+
+  /* drag & drop any TI JSON */
+  var dragDepth = 0;
+  window.addEventListener("dragenter", function(ev){ ev.preventDefault(); if (++dragDepth) document.body.classList.add("dragging"); });
+  window.addEventListener("dragover",  function(ev){ ev.preventDefault(); });
+  window.addEventListener("dragleave", function(){ if (--dragDepth <= 0){ dragDepth = 0; document.body.classList.remove("dragging"); } });
+  window.addEventListener("drop", function(ev){
+    ev.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+    var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function(){
+      try {
+        var parsed = JSON.parse(fr.result);
+        if (!parsed || !parsed.vulnerabilities) throw new Error("not a TI output config");
+        render(parsed);
+        window.scrollTo(0,0);
+      } catch(err){
+        alert("Could not load that file: " + err.message);
+      }
+    };
+    fr.readAsText(f);
+  });
+
+  /* embedded data first (works offline from file://); refresh from the sibling
+     JSON when served over http(s) so a hosted copy always shows today's feed */
+  var embedded = null;
+  try { embedded = JSON.parse(document.getElementById("ti-data").textContent); } catch(e){}
+  if (embedded && embedded.vulnerabilities) render(embedded);
+
+  /* The archive index describes the reports/ directory, not the data on show,
+     so it is rendered once and left alone when another config is loaded. */
+  try { renderTimeline(JSON.parse(document.getElementById("ti-index").textContent)); }
+  catch(e){ document.getElementById("timeline").hidden = true; }
+
+  if (location.protocol === "http:" || location.protocol === "https:"){
+    fetch("ti-output-config.json", {cache:"no-store"}).then(function(r){
+      return r.ok ? r.json() : null;
+    }).then(function(j){
+      if (j && j.vulnerabilities){
+        var a = (j.report||{}).check_performed_at, b = (embedded&&embedded.report||{}).check_performed_at;
+        if (a !== b) render(j);
+      }
+    }).catch(function(){ /* offline or no sibling file - embedded copy stands */ });
+  }
+})();
+</script>
+</body>
+</html>
